@@ -15,7 +15,6 @@ import warnings
 from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
 from presidio_analyzer.nlp_engine import NoOpNlpEngine
 from src.comun import config, output
-from src.modul1 import document
 from src.modul2 import recognizers
 
 
@@ -197,7 +196,7 @@ def run_text(text, out_dir=None):
 def run_doc(doc, out_dir=None):
     start = time.time()
     entities = analyze_doc(doc)
-    markdown = document.to_markdown(doc, entities)
+    markdown = output.to_markdown(doc, entities)
     result = dict(entities=entities, anonymized=markdown, timing=dict(total_s=round(time.time() - start, 2)))
     if out_dir:
         output.save_result(out_dir, "entities.json", dict(entities=entities, timing=result["timing"]), "anonymized.md", markdown)
