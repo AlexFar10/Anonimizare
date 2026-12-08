@@ -31,7 +31,7 @@ docs/              istoricul testelor
 ## Module (în `src/`)
 
 - `main.py` – doar interfața Streamlit
-- `oxr.py` – modul 1; `deskew.py` – îndreptare; `document.py` – export Markdown; `common.py` – pagini, JSON, aliniere cuvinte→casete
+- `oxr.py` – modul 1; `deskew.py` – îndreptare; `document.py` – export Markdown; `common.py` – pagini, JSON; `words.py` – aliniere cuvinte→casete
 - `presidio_bert.py` – modul 2; `recognizers.py` – regex românești (CNP strict, telefon cu context, adrese, cod poștal, IBAN, card, CI, email) + BERT NER
 - `pipeline.py` – modul 3; `config.py` – căi, etichete, praguri
 

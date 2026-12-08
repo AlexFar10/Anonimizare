@@ -1,13 +1,26 @@
 """Modul 3 – pipeline complet: OXR -> Presidio cu BERT.
+
 Folosire: python pipeline.py input.(png|jpg|pdf) out_dir
-Ieșire: document.md (original, editabil), oxr.json (poziții), entities.json, anonymized.md (text anonimizat). Imaginile nu se modifică."""
-import os, sys, json, time
-import common, oxr, presidio_bert
+Ieșire: document.md, oxr.json, entities.json, anonymized.md, timing.json. Imaginile nu se modifică.
+"""
+import json
+import os
+import sys
+import time
+
+import common
+import oxr
+import presidio_bert
+
 
 def run(input_path, out_dir):
-    t = time.time(); doc = oxr.run(input_path, out_dir); r = presidio_bert.run_doc(doc, out_dir)
-    r["timing"] = dict(oxr=doc["timing"], presidio=r["timing"], total_s=round(time.time() - t, 1))
-    common.save_json(r["timing"], os.path.join(out_dir, "timing.json")); return doc, r
+    start = time.time()
+    doc = oxr.run(input_path, out_dir)
+    result = presidio_bert.run_doc(doc, out_dir)
+    result["timing"] = dict(oxr=doc["timing"], presidio=result["timing"], total_s=round(time.time() - start, 1))
+    common.save_json(result["timing"], os.path.join(out_dir, "timing.json"))
+    return doc, result
+
 
 if __name__ == "__main__":
     print(json.dumps(run(sys.argv[1], sys.argv[2])[1]["timing"]))

@@ -1,26 +1,34 @@
-"""Export în fișier editabil (Markdown) din structura OXR, cu sau fără entități înlocuite de etichete."""
+"""Export Markdown (editabil) din structura OXR, cu sau fără entități înlocuite de etichete."""
 import config
 
-def esc(t):  # etichetele <NUME> nu devin tag-uri HTML
-    return t.replace("<", "\\<").replace(">", "\\>")
+
+def esc(text):
+    """Etichetele <NUME> nu trebuie să devină tag-uri HTML."""
+    return text.replace("<", "\\<").replace(">", "\\>")
+
 
 def block_text(block, entities=()):
-    """Textul blocului, cu entitățile (dacă sunt date) înlocuite de etichete."""
-    t = block["text"]
-    for e in sorted((e for e in entities if e["block"] == block["id"] and e["kind"] == "text"), key=lambda e: -e["start"]):
-        t = t[:e["start"]] + e["label"] + t[e["end"]:]
-    return t
+    """Textul blocului, cu entitățile date înlocuite de etichete."""
+    text = block["text"]
+    mine = [e for e in entities if e["block"] == block["id"] and e["kind"] == "text"]
+    for e in sorted(mine, key=lambda e: -e["start"]):
+        text = text[:e["start"]] + e["label"] + text[e["end"]:]
+    return text
+
 
 def to_markdown(doc, entities=()):
-    md = [f"<!-- sursă: {doc['source']} · motor: {doc['engine']} -->"]
-    for pg in doc["pages"]:
-        md.append(f"\n---\n\n*Pagina {pg['page']}*\n")
-        for b in pg["blocks"]:
-            if b["kind"] == "nontext":
-                md.append(esc(config.NONTEXT_LABELS.get(b["type"], "<IMAGINE>"))); continue
-            t = esc(block_text(b, entities)).replace("\n", "  \n")
-            md.append({"Title": "# " + t, "Section-header": "## " + t}.get(b["type"], t))
-    return "\n\n".join(md) + "\n"
+    parts = [f"<!-- sursă: {doc['source']} · motor: {doc['engine']} -->"]
+    for page in doc["pages"]:
+        parts.append(f"\n---\n\n*Pagina {page['page']}*\n")
+        for block in page["blocks"]:
+            if block["kind"] == "nontext":
+                parts.append(esc(config.NONTEXT_LABELS.get(block["type"], "<IMAGINE>")))
+                continue
+            text = esc(block_text(block, entities)).replace("\n", "  \n")
+            parts.append({"Title": "# " + text, "Section-header": "## " + text}.get(block["type"], text))
+    return "\n\n".join(parts) + "\n"
+
 
 def write_markdown(doc, path, entities=()):
-    with open(path, "w", encoding="utf-8") as f: f.write(to_markdown(doc, entities))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(to_markdown(doc, entities))
