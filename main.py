@@ -3,7 +3,8 @@ Trei moduri independente: 1) OXR  2) Presidio cu BERT  3) Pipeline complet (OXR 
 Logica e în module separate: oxr.py, presidio_bert.py, pipeline.py."""
 import os, json, shutil, tempfile
 import streamlit as st, pandas as pd
-import preview
+import importlib, preview
+importlib.reload(preview)   # modul mic, fără stare: se reîncarcă la fiecare rulare, ca modificările să se vadă fără restart
 
 st.set_page_config(page_title="Anonimizare documente", layout="wide")
 st.title("Anonimizare documente")
