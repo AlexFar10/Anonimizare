@@ -1,0 +1,11 @@
+presidio-analyzer
+transformers
+torch
+streamlit
+pandas
+numpy
+pillow
+opencv-python
+pymupdf
+mlx
+mlx-vlm

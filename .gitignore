@@ -1,0 +1,13 @@
+.venv/
+OXR_mlx/
+models_ner/
+openmed/
+presidio/
+__pycache__/
+*.pyc
+.DS_Store
+out/
+*.pdf
+*.png
+*.jpg
+*.jpeg
