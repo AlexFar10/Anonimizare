@@ -1,7 +1,7 @@
 """GUI Streamlit. Pornire:  streamlit run main.py
 Trei moduri independente: 1) OXR  2) Presidio cu BERT  3) Pipeline complet (OXR -> Presidio cu BERT).
 Logica e în module separate: oxr.py, presidio_bert.py, pipeline.py."""
-import os, json, tempfile
+import os, json, shutil, tempfile
 import streamlit as st, pandas as pd
 
 st.set_page_config(page_title="Anonimizare documente", layout="wide")
@@ -19,13 +19,18 @@ def show_entities(ents):
     st.dataframe(pd.DataFrame([dict(pagina=e.get("page", ""), bloc=e.get("block", ""), tip=e["type"], text=e["text"], scor=e["score"], eticheta=e["label"]) for e in ents]),
                  width="stretch")
 
-def show_oxr(doc, out):
+def collect(out):
+    """Citește rezultatele în memorie și șterge folderul temporar (conține încărcarea și paginile randate)."""
+    r = (read(os.path.join(out, "document.md")), read(os.path.join(out, "oxr.json")))
+    shutil.rmtree(os.path.dirname(out), ignore_errors=True); return r
+
+def show_oxr(doc, md, js):
     t = doc["timing"]; c = st.columns(3)
     c[0].metric("Pagini", len(doc["pages"])); c[1].metric("Blocuri", sum(len(p["blocks"]) for p in doc["pages"])); c[2].metric("Timp total", f"{t['total_s']} s")
     c = st.container(horizontal=True)
-    c.download_button("Document editabil (.md)", read(os.path.join(out, "document.md")), "document.md", icon=":material/download:")
-    c.download_button("Poziții (oxr.json)", read(os.path.join(out, "oxr.json")), "oxr.json", icon=":material/download:")
-    with st.expander("Document editabil"): st.markdown(read(os.path.join(out, "document.md")))
+    c.download_button("Document editabil (.md)", md, "document.md", icon=":material/download:")
+    c.download_button("Poziții (oxr.json)", js, "oxr.json", icon=":material/download:")
+    with st.expander("Document editabil"): st.markdown(md)
     st.dataframe(pd.DataFrame([dict(pagina=p["page"], bloc=b["id"], tip=b["type"], aliniere=b["align"], text=b["text"]) for p in doc["pages"] for b in p["blocks"]]), width="stretch")
 
 def show_presidio(r, name):
@@ -44,7 +49,7 @@ if mode == "1 · OXR":
     if st.button("Rulează OXR", type="primary", disabled=f is None):
         import oxr
         d, p = save_upload(f); out = os.path.join(d, "out")
-        with st.spinner("OXR rulează…"): S.r1 = (oxr.run(p, out), out)
+        with st.spinner("OXR rulează…"): doc = oxr.run(p, out); S.r1 = (doc, *collect(out))
     if S.get("r1"): show_oxr(*S.r1)
 
 elif mode == "2 · Presidio cu BERT":
@@ -63,9 +68,9 @@ else:
     if st.button("Rulează pipeline-ul", type="primary", disabled=f is None):
         import pipeline
         d, p = save_upload(f); out = os.path.join(d, "out")
-        with st.spinner("OXR + Presidio rulează…"): S.r3 = pipeline.run(p, out) + (out,)
+        with st.spinner("OXR + Presidio rulează…"): doc, r = pipeline.run(p, out); S.r3 = (doc, r, *collect(out))
     if S.get("r3"):
-        doc, r, out = S.r3
+        doc, r, md, js = S.r3
         st.metric("Timp total", f"{r['timing']['total_s']} s")
         show_presidio(r, "doc")
-        with st.expander("Rezultatul OXR (fără anonimizare)"): show_oxr(doc, out)
+        with st.expander("Rezultatul OXR (fără anonimizare)"): show_oxr(doc, md, js)

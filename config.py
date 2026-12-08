@@ -29,3 +29,5 @@ NONTEXT_LABELS = {"Stamp": "<ȘTAMPILĂ>", "Picture": "<IMAGINE/SEMNĂTURĂ>"}
 MIN_SCORE = 0.5          # prag minim pentru o entitate
 LAYOUT_MIN_SCORE = 0.3   # prag minim pentru casetele de layout
 PDF_DPI = 200
+MAX_PAGES = 50           # limită pagini PDF
+MAX_PIXELS = 25_000_000  # limită pixeli pe pagină (peste: se micșorează randarea)

@@ -5,17 +5,24 @@ from PIL import Image
 import config
 
 def load_pages(path, out_dir):
-    """Imagine sau PDF -> listă de căi PNG (pagini) salvate în out_dir/pages."""
+    """Imagine sau PDF -> listă de căi PNG (pagini) salvate în out_dir/pages. Limite: MAX_PAGES, MAX_PIXELS."""
     pdir = os.path.join(out_dir, "pages"); os.makedirs(pdir, exist_ok=True)
     paths = []
     if path.lower().endswith(".pdf"):
         import fitz
-        doc = fitz.open(path); z = config.PDF_DPI / 72
+        doc = fitz.open(path)
+        if len(doc) > config.MAX_PAGES: raise ValueError(f"PDF cu prea multe pagini ({len(doc)} > {config.MAX_PAGES})")
         for i, pg in enumerate(doc):
+            z = config.PDF_DPI / 72
+            px = pg.rect.width * pg.rect.height * z * z
+            if px > config.MAX_PIXELS: z *= (config.MAX_PIXELS / px) ** 0.5   # pagină uriașă: micșorează randarea
             p = os.path.join(pdir, f"page_{i+1}.png")
             pg.get_pixmap(matrix=fitz.Matrix(z, z), alpha=False).save(p); paths.append(p)
     else:
-        p = os.path.join(pdir, "page_1.png"); Image.open(path).convert("RGB").save(p); paths.append(p)
+        im = Image.open(path).convert("RGB")
+        if im.width * im.height > config.MAX_PIXELS:
+            f = (config.MAX_PIXELS / (im.width * im.height)) ** 0.5; im = im.resize((int(im.width * f), int(im.height * f)))
+        p = os.path.join(pdir, "page_1.png"); im.save(p); paths.append(p)
     return paths
 
 def save_json(obj, path):
