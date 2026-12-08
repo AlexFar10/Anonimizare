@@ -1,9 +1,8 @@
 """Previzualizare pentru GUI: casete desenate pe o COPIE în memorie a paginii. Originalul nu se modifică."""
 import io
-
 from PIL import Image, ImageDraw, ImageFont
+from src.comun import config
 
-import config
 
 def _font(size):
     for path in config.FONT_PATHS:

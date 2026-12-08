@@ -1,6 +1,6 @@
 """Modul 1 – OXR: imagine/PDF -> document.md (editabil) + oxr.json (blocuri, tipuri, poziții, cuvinte).
 
-Folosire: python oxr.py input.(png|jpg|pdf) out_dir
+Folosire (din rădăcina proiectului): python -m src.modul1.oxr input.(png|jpg|pdf) out_dir
 Pagina se îndreaptă pe o copie temporară; casetele se mapează înapoi pe originalul neatins.
 """
 import io
@@ -8,29 +8,22 @@ import json
 import os
 import sys
 import time
-
-os.environ["DFINE_DEVICE"] = "cpu"
-
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
-
-import config
-
-sys.path.insert(0, config.LAYOUT_DIR)
-os.environ["MODEL_PATH"] = config.LAYOUT_WEIGHTS
-
 from PIL import Image
+from src.comun import common, config, output
+from src.modul1 import deskew, document, words
 
-import common
-import document
-import output
-import words
+
+def _setup_layout_env():
+    """Mediul cerut de modelul de layout: dispozitiv, greutăți și calea pachetului dfine_la."""
+    os.environ["DFINE_DEVICE"] = config.LAYOUT_DEVICE
+    os.environ["MODEL_PATH"] = config.LAYOUT_WEIGHTS
+    if config.LAYOUT_DIR not in sys.path:
+        sys.path.insert(0, config.LAYOUT_DIR)
 
 
 def run(input_path, out_dir, pre="auto"):
     """Rulează OXR. pre: 'auto' = îndreptare, None = fără, sau o funcție pagină -> (pagină, back, info)."""
     if pre == "auto":
-        import deskew
         pre = deskew.deskew_page
 
     os.makedirs(out_dir, exist_ok=True)
@@ -55,6 +48,7 @@ class _Engine:
     """Modelele (layout + OCR) și timpii cumulați."""
 
     def __init__(self, out_dir):
+        _setup_layout_env()
         from dfine_la.config import Settings
         from dfine_la.runtime import ModelRuntime
         from mlx_vlm import load

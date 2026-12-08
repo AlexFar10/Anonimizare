@@ -1,9 +1,8 @@
 """Utilitare comune: pagini (imagine/PDF), casete."""
 import os
-
+import fitz
 from PIL import Image
-
-import config
+from src.comun import config
 
 
 def load_pages(path, out_dir):
@@ -16,8 +15,6 @@ def load_pages(path, out_dir):
 
 
 def _render_pdf(path, pages_dir):
-    import fitz
-
     pdf = fitz.open(path)
     if len(pdf) > config.MAX_PAGES:
         raise ValueError(f"PDF cu prea multe pagini ({len(pdf)} > {config.MAX_PAGES})")

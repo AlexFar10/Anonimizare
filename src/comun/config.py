@@ -10,6 +10,7 @@ MODELS = os.path.join(ROOT, "models")
 # Modelele nu sunt în repo: se pun în models/ sau se indică prin variabile de mediu.
 OXR_MLX = os.environ.get("OXR_MLX_DIR", os.path.join(MODELS, "OXR_mlx"))
 LAYOUT_DIR = os.path.join(OXR_MLX, "layout")
+LAYOUT_DEVICE = "cpu"
 LAYOUT_WEIGHTS = os.path.join(LAYOUT_DIR, "weights", "last.pth")
 MLX_MODEL = os.path.join(OXR_MLX, "models", "OXR-1.0-mlx-bf16")
 BERT_NER_MODEL = os.environ.get("BERT_NER_DIR", os.path.join(MODELS, "models_ner", "bert-base-romanian-ner"))

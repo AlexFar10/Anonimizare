@@ -1,10 +1,8 @@
 """Aliniază cuvintele din textul OCR la casete în imaginea blocului."""
 import re
-
 import cv2
 import numpy as np
-
-import config
+from src.comun import config
 
 
 def align_words(crop_rgb, text, offset):

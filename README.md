@@ -5,11 +5,13 @@ Pipeline simplu: **OXR** (citirea documentului) → **Presidio cu BERT** (detect
 ## Trei moduri (fiecare rulează separat)
 
 1. **OXR** – imagine/PDF → `document.md` (editabil) + `oxr.json` (tip, poziții, text, cuvinte pe blocuri)
-   `python src/modul1/oxr.py input.pdf out_dir`
+   `python -m src.modul1.oxr input.pdf out_dir`
 2. **Presidio cu BERT** – text (`.txt`/`.md`) sau `oxr.json` → `entities.json` + text anonimizat
-   `python src/modul2/presidio_bert.py input.txt out_dir`
+   `python -m src.modul2.presidio_bert input.txt out_dir`
 3. **Pipeline complet** – imagine/PDF → OXR → Presidio+BERT
-   `python src/modul3/pipeline.py input.pdf out_dir`
+   `python -m src.modul3.pipeline input.pdf out_dir`
+
+Comenzile se rulează din rădăcina proiectului.
 
 GUI (toate cele trei moduri): `streamlit run main.py`
 

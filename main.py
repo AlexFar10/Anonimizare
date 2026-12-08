@@ -7,19 +7,13 @@ import importlib
 import json
 import os
 import shutil
-import sys
 import tempfile
-
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
-sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
-
 import pandas as pd
 import streamlit as st
-
-import config
-import preview
-
-importlib.reload(preview)   # modul fără stare: modificările se văd fără restart
+from src.comun import common, config, preview
+from src.modul1 import oxr
+from src.modul2 import presidio_bert
+from src.modul3 import pipeline
 
 
 # --- fișiere ---
@@ -54,8 +48,6 @@ def collect(out, doc):
 
 def render_pages(uploaded, count):
     """Paginile randate din documentul original (previzualizare în modul 2); folderul temporar se șterge imediat."""
-    import common
-
     folder, path = save_upload(uploaded)
     try:
         return [(read(p, binary=True), None) for p in common.load_pages(path, folder)][:count]
@@ -172,8 +164,6 @@ def mode_oxr():
     st.caption("Imagine / PDF → fișier editabil (.md) + JSON cu pozițiile blocurilor și cuvintelor. Imaginea nu este modificată.")
     uploaded = st.file_uploader("Document (PDF, PNG, JPG)", type=config.DOC_TYPES, key="f1")
     if st.button("Rulează OXR", type="primary", disabled=uploaded is None):
-        import oxr
-
         folder, path = save_upload(uploaded)
         out = os.path.join(folder, "out")
         with st.spinner("OXR rulează…"):
@@ -194,8 +184,6 @@ def mode_presidio():
         st.info("Documentul original e folosit doar cu oxr.json (are pozițiile); cu text simplu nu se poate desena pe pagină.")
 
     if st.button("Detectează și anonimizează", type="primary", disabled=uploaded is None):
-        import presidio_bert
-
         with st.spinner("Presidio + BERT…"):
             if is_json:
                 st.session_state.r2 = _presidio_on_oxr_json(uploaded, original)
@@ -207,8 +195,6 @@ def mode_presidio():
 
 
 def _presidio_on_oxr_json(uploaded, original):
-    import presidio_bert
-
     doc = json.loads(uploaded.getvalue())
     images = render_pages(original, len(doc["pages"])) if original else None
     if images is not None and len(images) != len(doc["pages"]):
@@ -222,8 +208,6 @@ def mode_pipeline():
                "Imaginea nu este modificată.")
     uploaded = st.file_uploader("Document (PDF, PNG, JPG)", type=config.DOC_TYPES, key="f3")
     if st.button("Rulează pipeline-ul", type="primary", disabled=uploaded is None):
-        import pipeline
-
         folder, path = save_upload(uploaded)
         out = os.path.join(folder, "out")
         with st.spinner("OXR + Presidio rulează…"):
@@ -239,10 +223,12 @@ def mode_pipeline():
 
 
 def main():
+    importlib.reload(preview)   # modul fără stare: modificările se văd fără restart
     st.set_page_config(page_title=config.PAGE_TITLE, layout="wide")
     st.title(config.PAGE_TITLE)
     mode = st.segmented_control("Mod", config.MODES, default=config.DEFAULT_MODE, label_visibility="collapsed")
     dict(zip(config.MODES, (mode_oxr, mode_presidio, mode_pipeline)))[mode or config.DEFAULT_MODE]()
 
 
-main()
+if __name__ == "__main__":
+    main()

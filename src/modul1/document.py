@@ -1,5 +1,5 @@
 """Export Markdown (editabil) din structura OXR, cu sau fără entități înlocuite de etichete."""
-import config
+from src.comun import config
 
 
 def esc(text):

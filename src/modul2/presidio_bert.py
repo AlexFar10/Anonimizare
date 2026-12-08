@@ -1,7 +1,7 @@
 """Modul 2 – Presidio cu BERT: text (sau oxr.json) -> entități + text anonimizat.
 
 Recognizere: bert-base-romanian-ner (nume, locații, organizații, date) + regex românești validate.
-Folosire: python presidio_bert.py input.(txt|md|json) out_dir   (json = oxr.json din modulul 1)
+Folosire (din rădăcina proiectului): python -m src.modul2.presidio_bert input.(txt|md|json) out_dir   (json = oxr.json din modulul 1)
 Ieșire: entities.json și anonymized.txt (anonymized.md pentru oxr.json).
 """
 import functools
@@ -12,28 +12,22 @@ import re
 import sys
 import time
 import warnings
-
-warnings.filterwarnings("ignore")
-logging.disable(logging.WARNING)
-
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
-
-import config
-import output
+from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
+from presidio_analyzer.nlp_engine import NoOpNlpEngine
+from src.comun import config, output
+from src.modul1 import document
+from src.modul2 import recognizers
 
 
 @functools.lru_cache(maxsize=None)
 def get_engine():
     """AnalyzerEngine Presidio doar cu BERT + regex (fără modele spaCy)."""
-    from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
-    from presidio_analyzer.nlp_engine import NoOpNlpEngine
-
-    from recognizers import BertNerRO, RegexRO
+    warnings.filterwarnings("ignore")
+    logging.disable(logging.WARNING)
 
     registry = RecognizerRegistry(supported_languages=["ro"])
-    registry.add_recognizer(RegexRO())
-    registry.add_recognizer(BertNerRO(config.BERT_NER_MODEL))
+    registry.add_recognizer(recognizers.RegexRO())
+    registry.add_recognizer(recognizers.BertNerRO(config.BERT_NER_MODEL))
 
     nlp = NoOpNlpEngine(models=[{"lang_code": "ro", "model_name": "none"}])
     return AnalyzerEngine(nlp_engine=nlp, registry=registry, supported_languages=["ro"])
@@ -201,8 +195,6 @@ def run_text(text, out_dir=None):
 
 
 def run_doc(doc, out_dir=None):
-    import document
-
     start = time.time()
     entities = analyze_doc(doc)
     markdown = document.to_markdown(doc, entities)

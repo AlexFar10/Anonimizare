@@ -7,8 +7,7 @@ Lucrează pe o copie în memorie. Pași: (1) rotire cu un unghi global, (2) înc
 import cv2
 import numpy as np
 from PIL import Image
-
-import config
+from src.comun import config
 
 
 def deskew_page(image, local=True, min_angle=config.DESKEW_MIN_ANGLE):

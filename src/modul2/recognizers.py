@@ -1,10 +1,8 @@
 """Recognizere românești pentru Presidio: regex cu validare (CNP, telefon, adrese etc.) + BERT NER."""
 import datetime
 import re
-
 from presidio_analyzer import EntityRecognizer, RecognizerResult
-
-import config
+from src.comun import config
 
 
 # --- validări ---

@@ -1,19 +1,15 @@
 """Modul 3 – pipeline complet: OXR -> Presidio cu BERT.
 
-Folosire: python pipeline.py input.(png|jpg|pdf) out_dir
+Folosire (din rădăcina proiectului): python -m src.modul3.pipeline input.(png|jpg|pdf) out_dir
 Ieșire: document.md, oxr.json, entities.json, anonymized.md, timing.json. Imaginile nu se modifică.
 """
 import json
 import os
 import sys
 import time
-
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
-
-import output
-import oxr
-import presidio_bert
+from src.comun import output
+from src.modul1 import oxr
+from src.modul2 import presidio_bert
 
 
 def run(input_path, out_dir):
