@@ -9,3 +9,4 @@ opencv-python
 pymupdf
 mlx
 mlx-vlm
+watchdog

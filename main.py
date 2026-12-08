@@ -94,7 +94,8 @@ elif mode == "2 · Presidio cu BERT":
     st.caption("Fișier text (.txt / .md) sau oxr.json (din modulul 1) → entități + text anonimizat. Cu oxr.json poți încărca și documentul original, pentru previzualizarea paginii.")
     f = st.file_uploader("Text sau oxr.json", type=["txt", "md", "json"], key="f2")
     is_json = f is not None and f.name.lower().endswith(".json")
-    orig = st.file_uploader("Documentul original (opțional, pentru previzualizarea paginii)", type=["pdf", "png", "jpg", "jpeg"], key="f2o", disabled=not is_json)
+    orig = st.file_uploader("Documentul original (opțional, doar împreună cu oxr.json, pentru previzualizarea paginii)", type=["pdf", "png", "jpg", "jpeg"], key="f2o")
+    if orig is not None and not is_json: st.info("Documentul original e folosit doar cu oxr.json (are pozițiile); cu text simplu nu se poate desena pe pagină.")
     if st.button("Detectează și anonimizează", type="primary", disabled=f is None):
         import presidio_bert
         with st.spinner("Presidio + BERT…"):
