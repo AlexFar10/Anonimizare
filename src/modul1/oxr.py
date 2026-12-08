@@ -23,6 +23,7 @@ from PIL import Image
 
 import common
 import document
+import iesire
 import words
 
 PROMPTS = {
@@ -52,8 +53,8 @@ def run(input_path, out_dir, pre="auto"):
 
     doc["timing"] = dict(load_s=round(load_s, 1), layout_s=round(engine.layout_s, 2),
                          ocr_s=round(engine.ocr_s, 2), total_s=round(time.time() - start, 1))
-    common.save_json(doc, os.path.join(out_dir, "oxr.json"))
-    document.write_markdown(doc, os.path.join(out_dir, "document.md"))
+    iesire.save_json(doc, os.path.join(out_dir, "oxr.json"))
+    iesire.save_text(document.to_markdown(doc), os.path.join(out_dir, "document.md"))
     return doc
 
 

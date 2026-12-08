@@ -26,7 +26,7 @@ main.py            GUI Streamlit (singurul script din rădăcină)
 src/modul1/        OXR: oxr.py, deskew.py, words.py, document.py
 src/modul2/        Presidio + BERT: presidio_bert.py, recognizers.py
 src/modul3/        pipeline complet: pipeline.py
-src/comun/         folosite de mai multe module: config.py, common.py, preview.py
+src/comun/         folosite de mai multe module: config.py, common.py, iesire.py, preview.py
 models/            modelele (nu sunt în repo): OXR_mlx/ și models_ner/
 docs/              istoricul testelor
 ```
@@ -37,7 +37,7 @@ docs/              istoricul testelor
 - `modul1/` – OXR: `oxr.py` (citire pagină), `deskew.py` (îndreptare), `words.py` (aliniere cuvinte→casete), `document.py` (export Markdown)
 - `modul2/` – Presidio + BERT: `presidio_bert.py` (detecție și anonimizare), `recognizers.py` (regex românești + BERT NER)
 - `modul3/` – `pipeline.py` (OXR → Presidio cu BERT)
-- `comun/` – `config.py` (căi, etichete, praguri), `common.py` (pagini, JSON), `preview.py` (previzualizare)
+- `comun/` – `config.py` (căi, etichete, praguri, regex-uri, liste de cuvinte și cuvinte de context: tot ce se editează pentru detecție), `common.py` (încărcare pagini, casete), `iesire.py` (scriere/citire JSON și text), `preview.py` (previzualizare)
 
 ## Modele (nu sunt în repo)
 

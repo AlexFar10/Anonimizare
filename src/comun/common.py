@@ -1,5 +1,4 @@
-"""Utilitare comune: pagini (imagine/PDF), JSON, casete."""
-import json
+"""Utilitare comune: pagini (imagine/PDF), casete."""
 import os
 
 from PIL import Image
@@ -45,16 +44,6 @@ def _save_image(path, pages_dir):
     out = os.path.join(pages_dir, "page_1.png")
     image.save(out)
     return out
-
-
-def save_json(obj, path):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=1)
-
-
-def load_json(path):
-    with open(path, encoding="utf-8") as f:
-        return json.load(f)
 
 
 def iou(a, b):

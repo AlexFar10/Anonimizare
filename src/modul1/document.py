@@ -28,7 +28,3 @@ def to_markdown(doc, entities=()):
             parts.append({"Title": "# " + text, "Section-header": "## " + text}.get(block["type"], text))
     return "\n\n".join(parts) + "\n"
 
-
-def write_markdown(doc, path, entities=()):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(to_markdown(doc, entities))

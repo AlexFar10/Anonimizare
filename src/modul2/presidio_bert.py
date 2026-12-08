@@ -18,14 +18,8 @@ logging.disable(logging.WARNING)
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
 
-import common
 import config
-
-TITLES = re.compile(r"^(subsemnatul|subsemnata|domnul|doamna|dl\.?|dna\.?|dumnealui)\s+", re.I)
-STOP_PERSON = {"martori", "martor", "reprezentant", "angajați", "angajat", "subsemnatul", "subsemnata",
-               "declarant", "petent", "semnătura", "posesor", "titular"}
-REGEX_TYPES = {"RO_CNP", "IBAN_CODE", "PHONE_NUMBER", "CREDIT_CARD", "RO_CI", "EMAIL_ADDRESS", "ADDRESS", "POSTAL_CODE"}
-DATE_PREFIX = re.compile(r"^(?:la\s+)?(?:data(?:\s+de)?|din|pe)\s+(?=\d)", re.I)
+import iesire
 
 _engine = None
 
@@ -65,7 +59,7 @@ def analyze_text(text):
 
     items = [i for i in items
              if i["end"] > i["start"] and i["score"] >= config.MIN_SCORE
-             and not (i["type"] == "PERSON" and i["text"].strip(" ,.").lower() in STOP_PERSON)]
+             and not (i["type"] == "PERSON" and i["text"].strip(" ,.").lower() in config.STOP_PERSON)]
 
     keep = _resolve_overlaps(_merge_same_type(items))
     for item in keep:
@@ -79,7 +73,7 @@ def _split_on_newlines(items, text):
     out = []
     for item in items:
         span = text[item["start"]:item["end"]]
-        if item["type"] in REGEX_TYPES or "\n" not in span:
+        if item["type"] in config.REGEX_TYPES or "\n" not in span:
             out.append(item)
             continue
         for m in re.finditer(r"[^\n]+", span):
@@ -92,7 +86,7 @@ def _split_on_newlines(items, text):
 def _extend_to_word_boundaries(items, text):
     """Entitățile NER se extind la limitele cuvântului."""
     for item in items:
-        if item["type"] in REGEX_TYPES:
+        if item["type"] in config.REGEX_TYPES:
             continue
         while item["start"] > 0 and text[item["start"] - 1].isalnum() and text[item["start"]].isalnum():
             item["start"] -= 1
@@ -104,7 +98,7 @@ def _strip_date_prefix(items, text):
     """„data de 01.12.2026" -> doar data."""
     for item in items:
         if item["type"] == "DATE_TIME":
-            m = DATE_PREFIX.match(text[item["start"]:item["end"]])
+            m = config.DATE_PREFIX.match(text[item["start"]:item["end"]])
             if m:
                 item["start"] += m.end()
 
@@ -113,7 +107,7 @@ def _strip_person_titles(items, text):
     """Scoate „Subsemnatul", „Domnul" etc. din nume și completează textul entității."""
     for item in items:
         if item["type"] == "PERSON":
-            m = TITLES.match(text[item["start"]:item["end"]])
+            m = config.TITLES.match(text[item["start"]:item["end"]])
             if m:
                 item["start"] += m.end()
         item["text"] = text[item["start"]:item["end"]]
@@ -135,7 +129,7 @@ def _merge_same_type(items):
 def _resolve_overlaps(items):
     """Tipuri diferite suprapuse: regex validat > NER, apoi scorul mai mare, apoi lungimea."""
     keep = []
-    for item in sorted(items, key=lambda i: (i["type"] not in REGEX_TYPES, -i["score"], -(i["end"] - i["start"]))):
+    for item in sorted(items, key=lambda i: (i["type"] not in config.REGEX_TYPES, -i["score"], -(i["end"] - i["start"]))):
         if all(item["end"] <= k["start"] or item["start"] >= k["end"] for k in keep):
             keep.append(item)
     return keep
@@ -207,7 +201,7 @@ def run_text(text, out_dir=None):
     result = anonymize_text(text)
     result["timing"] = dict(total_s=round(time.time() - start, 2))
     if out_dir:
-        _write(out_dir, "entities.json", result, "anonymized.txt", result["anonymized"])
+        iesire.save_result(out_dir, "entities.json", result, "anonymized.txt", result["anonymized"])
     return result
 
 
@@ -219,20 +213,13 @@ def run_doc(doc, out_dir=None):
     markdown = document.to_markdown(doc, entities)
     result = dict(entities=entities, anonymized=markdown, timing=dict(total_s=round(time.time() - start, 2)))
     if out_dir:
-        _write(out_dir, "entities.json", dict(entities=entities, timing=result["timing"]), "anonymized.md", markdown)
+        iesire.save_result(out_dir, "entities.json", dict(entities=entities, timing=result["timing"]), "anonymized.md", markdown)
     return result
-
-
-def _write(out_dir, json_name, data, text_name, text):
-    os.makedirs(out_dir, exist_ok=True)
-    common.save_json(data, os.path.join(out_dir, json_name))
-    with open(os.path.join(out_dir, text_name), "w", encoding="utf-8") as f:
-        f.write(text)
 
 
 def run(input_path, out_dir):
     if input_path.lower().endswith(".json"):
-        return run_doc(common.load_json(input_path), out_dir)
+        return run_doc(iesire.load_json(input_path), out_dir)
     with open(input_path, encoding="utf-8") as f:
         return run_text(f.read(), out_dir)
 

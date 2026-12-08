@@ -4,20 +4,14 @@ import re
 
 from presidio_analyzer import EntityRecognizer, RecognizerResult
 
-CNP_COUNTIES = set(range(1, 47)) | {51, 52, 70}
-CNP_CENTURY = {1: 1900, 2: 1900, 3: 1800, 4: 1800, 5: 2000, 6: 2000}
-CNP_WEIGHTS = [2, 7, 9, 1, 4, 6, 3, 5, 8, 2, 7, 9]
-
-CTX_CNP = ["cnp", "cod numeric personal", "act de identitate", "buletin", "carte de identitate"]
-CTX_TEL = ["telefon", "tel", "mobil", "contact", "gsm"]
-CTX_POSTAL = ["cod postal", "cod poștal", "cod poştal", "cp", "adresa", "adresă"]
+import config
 
 
 # --- validări ---
 
 def cnp_ok(c):
     """Cifra de control a CNP-ului."""
-    s = sum(int(a) * b for a, b in zip(c[:12], CNP_WEIGHTS)) % 11
+    s = sum(int(a) * b for a, b in zip(c[:12], config.CNP_WEIGHTS)) % 11
     return int(c[12]) == (1 if s == 10 else s)
 
 
@@ -27,8 +21,8 @@ def cnp_structure_ok(c):
     month, day = n[3] * 10 + n[4], n[5] * 10 + n[6]
     year = n[1] * 10 + n[2]
     try:
-        if n[0] in CNP_CENTURY:
-            if datetime.date(CNP_CENTURY[n[0]] + year, month, day) > datetime.date.today():
+        if n[0] in config.CNP_CENTURY:
+            if datetime.date(config.CNP_CENTURY[n[0]] + year, month, day) > datetime.date.today():
                 return False
         elif n[0] in (7, 8):    # rezidenți străini: secolul nu e codat, verificăm doar luna și ziua
             datetime.date(2000 + year, month, day)
@@ -36,7 +30,7 @@ def cnp_structure_ok(c):
             return False
     except ValueError:
         return False
-    return (n[7] * 10 + n[8]) in CNP_COUNTIES and (n[9] * 100 + n[10] * 10 + n[11]) != 0
+    return (n[7] * 10 + n[8]) in config.CNP_COUNTIES and (n[9] * 100 + n[10] * 10 + n[11]) != 0
 
 
 def cnp_strict(c):
@@ -67,16 +61,6 @@ def near_ctx(text, start, end, words, before=40, after=15):
 
 # --- regex ---
 
-FORM_FIELD = re.compile(
-    r"\b(?:prenume(?:le)?|nume(?:le)?(?:\s+(?:și|si)\s+prenume(?:le)?)?)[ \t]*:[ \t]*"
-    r"([^\W\d_][\w'’\-]*(?:[ \t]+(?!(?:prenume|nume)\b)[^\W\d_][\w'’\-]*){0,3})", re.I)
-COMPANY = re.compile(r"\b(?:SRL|SA|SC|S\.C\.|PFA|ONG)\b")
-CI_SERIES = re.compile(r"\b(?:seria|serie|CI|C\.I\.|BI)\s*:?\s*([A-Z]{2})\s*,?\s*(?:nr\.?|nr|număr(?:ul)?)?\s*:?\s*(\d{6})\b", re.I)
-STREET = re.compile(
-    r"\b(?:Str\.?|Strada|Bd\.?|Bdul|Bulevardul|Calea|Aleea|(?:[SȘŞ]|S[̧̦])oseaua|Splaiul|"
-    r"Pia(?:[TȚŢ]|T[̧̦])a|Intrarea)\s+[^\W\d_](?:[̀-ͯ])?(?:[^\W_]|[̀-ͯ .'-]){1,60}?\s+"
-    r"(?:nr\.?\s*)?\d{1,5}[A-Za-z]?\b", re.I)
-
 
 class RegexRO(EntityRecognizer):
     """Un recognizer cu mai multe pattern-uri validate."""
@@ -103,9 +87,9 @@ class RegexRO(EntityRecognizer):
 
     def _cnp(self, text):
         out = []
-        for m in re.finditer(r"(?<!\d)[1-8]\d{12}(?!\d)", text):
+        for m in config.RE_CNP.finditer(text):
             cnp = m.group()
-            ctx = near_ctx(text, m.start(), m.end(), CTX_CNP)
+            ctx = near_ctx(text, m.start(), m.end(), config.CTX_CNP)
             if cnp_strict(cnp):
                 out.append(self._result("RO_CNP", m, 1.0 if ctx else 0.95))
             elif cnp_structure_ok(cnp):         # cifră de control greșită: probabil eroare OCR
@@ -116,32 +100,32 @@ class RegexRO(EntityRecognizer):
 
     def _iban(self, text):
         out = []
-        for m in re.finditer(r"\bRO\d{2}\s?[A-Z]{4}(?:\s?[\dA-Z]{4}){4}\b", text):
+        for m in config.RE_IBAN.finditer(text):
             valid = iban_ok(re.sub(r"\s", "", m.group()))
             out.append(self._result("IBAN_CODE", m, 1.0 if valid else 0.6))
         return out
 
     def _phone(self, text):
         out = []
-        for m in re.finditer(r"(?<![\d\w])(?:\+40|0040|0)\s?[237]\d{2}[\s.\-]?\d{3}[\s.\-]?\d{3}(?!\d)", text):
-            ctx = near_ctx(text, m.start(), m.end(), CTX_TEL, 15, 0)
+        for m in config.RE_PHONE.finditer(text):
+            ctx = near_ctx(text, m.start(), m.end(), config.CTX_TEL, 15, 0)
             out.append(self._result("PHONE_NUMBER", m, 0.95 if ctx else 0.85))
         return out
 
     def _phone_with_context(self, text):
         """Cu cuvânt de context („telefon 0987…") se acceptă orice număr de 10 cifre care începe cu 0."""
         return [self._result("PHONE_NUMBER", m, 0.8)
-                for m in re.finditer(r"(?<![\d\w])0\d{3}[\s.\-]?\d{3}[\s.\-]?\d{3}(?!\d)", text)
-                if near_ctx(text, m.start(), m.end(), CTX_TEL, 25, 0)]
+                for m in config.RE_PHONE_CONTEXT.finditer(text)
+                if near_ctx(text, m.start(), m.end(), config.CTX_TEL, 25, 0)]
 
     def _form_names(self, text):
         """Câmpuri de formular: „Nume: Mircea", „Prenume: Batran", „Nume și prenume: Ion Popescu"."""
         return [self._result("PERSON", m, 0.85, 1)
-                for m in FORM_FIELD.finditer(text) if not COMPANY.search(m.group(1))]
+                for m in config.FORM_FIELD.finditer(text) if not config.COMPANY.search(m.group(1))]
 
     def _card(self, text):
         out = []
-        for m in re.finditer(r"(?<!\d)(?:\d[ \-]?){12,18}\d(?!\d)", text):
+        for m in config.RE_CARD.finditer(text):
             digits = re.sub(r"\D", "", m.group())
             looks_like_cnp = len(digits) == 13 and digits[0] in "12345678" and cnp_ok(digits)
             if 13 <= len(digits) <= 19 and luhn_ok(digits) and not looks_like_cnp:
@@ -149,55 +133,46 @@ class RegexRO(EntityRecognizer):
         return out
 
     def _ci(self, text):
-        return [self._result("RO_CI", m, 0.85) for m in CI_SERIES.finditer(text)]
+        return [self._result("RO_CI", m, 0.85) for m in config.CI_SERIES.finditer(text)]
 
     def _address(self, text):
-        return [self._result("ADDRESS", m, 0.85) for m in STREET.finditer(text)]
+        return [self._result("ADDRESS", m, 0.85) for m in config.STREET.finditer(text)]
 
     def _postal_code(self, text):
         """Cod poștal: 6 cifre, doar cu cuvânt de context."""
         return [self._result("POSTAL_CODE", m, 0.7)
-                for m in re.finditer(r"(?<!\d)\d{6}(?!\d)", text)
-                if near_ctx(text, m.start(), m.end(), CTX_POSTAL, 18, 0)]
+                for m in config.RE_POSTAL.finditer(text)
+                if near_ctx(text, m.start(), m.end(), config.CTX_POSTAL, 18, 0)]
 
     def _email(self, text):
-        return [self._result("EMAIL_ADDRESS", m, 1.0) for m in re.finditer(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+", text)]
+        return [self._result("EMAIL_ADDRESS", m, 1.0) for m in config.RE_EMAIL.finditer(text)]
 
 
 # --- BERT NER ---
-
-BERT_MAP = {"PERSON": "PERSON", "GPE": "LOCATION", "LOC": "LOCATION", "FACILITY": "LOCATION",
-            "ORG": "ORGANIZATION", "DATETIME": "DATE_TIME"}
-BERT_LABELS = ["O", "B-PERSON", "I-PERSON", "B-ORG", "I-ORG", "B-GPE", "I-GPE", "B-LOC", "I-LOC",
-               "B-NAT_REL_POL", "I-NAT_REL_POL", "B-EVENT", "I-EVENT", "B-LANGUAGE", "I-LANGUAGE",
-               "B-WORK_OF_ART", "I-WORK_OF_ART", "B-DATETIME", "I-DATETIME", "B-PERIOD", "I-PERIOD",
-               "B-MONEY", "I-MONEY", "B-QUANTITY", "I-QUANTITY", "B-NUMERIC", "I-NUMERIC",
-               "B-ORDINAL", "I-ORDINAL", "B-FACILITY", "I-FACILITY"]
-CHUNK = 1200    # caractere pe bucată (limita de 512 tokeni)
 
 
 class BertNerRO(EntityRecognizer):
     def __init__(self, path):
         self.path = path
-        super().__init__(supported_entities=sorted(set(BERT_MAP.values())), name="BertNerRO", supported_language="ro")
+        super().__init__(supported_entities=sorted(set(config.BERT_MAP.values())), name="BertNerRO", supported_language="ro")
 
     def load(self):
         from transformers import AutoModelForTokenClassification, AutoTokenizer, pipeline
 
         tokenizer = AutoTokenizer.from_pretrained(self.path)
         model = AutoModelForTokenClassification.from_pretrained(self.path)
-        model.config.id2label = dict(enumerate(BERT_LABELS))
-        model.config.label2id = {label: i for i, label in enumerate(BERT_LABELS)}
+        model.config.id2label = dict(enumerate(config.BERT_LABELS))
+        model.config.label2id = {label: i for i, label in enumerate(config.BERT_LABELS)}
         self.pipe = pipeline("token-classification", model=model, tokenizer=tokenizer, aggregation_strategy="simple")
 
     def analyze(self, text, entities, nlp_artifacts=None):
         out, pos = [], 0
         while pos < len(text):
-            end = min(len(text), pos + CHUNK)
+            end = min(len(text), pos + config.BERT_CHUNK)
             if end < len(text) and " " in text[pos:end]:
                 end = pos + text[pos:end].rfind(" ")
             for e in self.pipe(text[pos:end]):
-                entity = BERT_MAP.get(e["entity_group"])
+                entity = config.BERT_MAP.get(e["entity_group"])
                 if entity:
                     out.append(RecognizerResult(entity, pos + e["start"], pos + e["end"], float(e["score"])))
             pos = max(end, pos + 1)
