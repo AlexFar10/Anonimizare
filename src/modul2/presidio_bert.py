@@ -19,7 +19,7 @@ SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
 
 import config
-import iesire
+import output
 
 _engine = None
 
@@ -201,7 +201,7 @@ def run_text(text, out_dir=None):
     result = anonymize_text(text)
     result["timing"] = dict(total_s=round(time.time() - start, 2))
     if out_dir:
-        iesire.save_result(out_dir, "entities.json", result, "anonymized.txt", result["anonymized"])
+        output.save_result(out_dir, "entities.json", result, "anonymized.txt", result["anonymized"])
     return result
 
 
@@ -213,13 +213,13 @@ def run_doc(doc, out_dir=None):
     markdown = document.to_markdown(doc, entities)
     result = dict(entities=entities, anonymized=markdown, timing=dict(total_s=round(time.time() - start, 2)))
     if out_dir:
-        iesire.save_result(out_dir, "entities.json", dict(entities=entities, timing=result["timing"]), "anonymized.md", markdown)
+        output.save_result(out_dir, "entities.json", dict(entities=entities, timing=result["timing"]), "anonymized.md", markdown)
     return result
 
 
 def run(input_path, out_dir):
     if input_path.lower().endswith(".json"):
-        return run_doc(iesire.load_json(input_path), out_dir)
+        return run_doc(output.load_json(input_path), out_dir)
     with open(input_path, encoding="utf-8") as f:
         return run_text(f.read(), out_dir)
 

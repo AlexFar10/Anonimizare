@@ -11,7 +11,7 @@ import time
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
 
-import iesire
+import output
 import oxr
 import presidio_bert
 
@@ -21,7 +21,7 @@ def run(input_path, out_dir):
     doc = oxr.run(input_path, out_dir)
     result = presidio_bert.run_doc(doc, out_dir)
     result["timing"] = dict(oxr=doc["timing"], presidio=result["timing"], total_s=round(time.time() - start, 1))
-    iesire.save_json(result["timing"], os.path.join(out_dir, "timing.json"))
+    output.save_json(result["timing"], os.path.join(out_dir, "timing.json"))
     return doc, result
 
 
