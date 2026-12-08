@@ -51,7 +51,7 @@ def _lines_and_words(gray, k):
     lines = []
     for y0, y1 in rows:
         h = y1 - y0
-        cols = _runs(ink[y0:y1].sum(0) > 0, 1)
+        cols = _runs(ink[y0:y0 + max(2, int(0.86 * h))].sum(0) > 0, 1)   # fără zona de jos (sublinieri ondulate, cozi) care lipește cuvintele
         if not cols: continue
         words, cur = [], list(cols[0])
         for a, b in cols[1:]:
@@ -60,13 +60,50 @@ def _lines_and_words(gray, k):
         words.append(tuple(cur)); lines.append((y0, y1, words))
     return lines
 
+def _per_line_words(lines, toks, ox, oy):
+    """Distribuie cuvintele pe rânduri: estimare după lățime, apoi limitele rândurilor se ajustează (±3 cuvinte) unde golurile de cuvânt ies cel mai clar în evidență."""
+    n = len(toks); L = len(lines); wid = [ws[-1][1] - ws[0][0] for _, _, ws in lines]; tot = sum(wid)
+    chars = np.array([len(t) + 1 for t, _, _ in toks], float); mid = (np.cumsum(chars) - chars / 2) / chars.sum(); edges = np.cumsum(wid) / tot
+    bounds = [int(np.sum(mid < e)) for e in edges[:-1]]                      # bounds[i] = câte cuvinte sunt înainte de sfârșitul rândului i
+    gaps = [sorted((ws[g + 1][0] - ws[g][1] for g in range(len(ws) - 1)), reverse=True) + [0] for _, _, ws in lines]
+    hs = [y1 - y0 for y0, y1, _ in lines]
+    def margin(li, k):
+        if k < 1 or k > len(gaps[li]): return -1e9
+        g = gaps[li]; return (0.5 * hs[li] - g[0]) if k == 1 else (g[k - 2] - g[k - 1])
+    def counts(b): e = [0] + list(b) + [n]; return [e[i + 1] - e[i] for i in range(L)]
+    for _ in range(2):
+        for bi in range(L - 1):
+            best = None
+            for d in range(-3, 4):
+                b = list(bounds); b[bi] += d; c = counts(b)
+                if any(x < 1 for x in c) or sorted(b) != b: continue
+                s = margin(bi, c[bi]) + margin(bi + 1, c[bi + 1])
+                if best is None or s > best[0]: best = (s, b)
+            if best: bounds = best[1]
+    cnt = counts(bounds); flat = []
+    if any(k < 1 or k > len(ws) for k, (_, _, ws) in zip(cnt, lines)): return None
+    for li, ((y0, y1, ws), k) in enumerate(zip(lines, cnt)):
+        cuts = sorted(sorted(range(len(ws) - 1), key=lambda g: -(ws[g + 1][0] - ws[g][1]))[:k - 1]); a = ws[0][0]
+        for g in cuts + [len(ws) - 1]:
+            flat.append((li, y0, y1, a, ws[g][1])); a = ws[g + 1][0] if g + 1 < len(ws) else a
+    if len(flat) != n: return None
+    return [dict(text=t, start=s, end=e, line=li, box=[ox + a, oy + y0, ox + b, oy + y1]) for (t, s, e), (li, y0, y1, a, b) in zip(toks, flat)]
+
 def align_words(crop_rgb, text, off):
     """Aliniază cuvintele din `text` la casete în decupaj. Returnează (words, mod).
     mod: 'exact' (nr. de cuvinte detectate = nr. de cuvinte din text) sau 'proportional'."""
     toks = [(m.group(), m.start(), m.end()) for m in re.finditer(r"\S+", text)]
-    gray = cv2.cvtColor(np.array(crop_rgb), cv2.COLOR_RGB2GRAY)
+    arr = np.array(crop_rgb); gray = cv2.cvtColor(arr, cv2.COLOR_RGB2GRAY)
+    a = arr.astype(int); red = (a[..., 0] - np.maximum(a[..., 1], a[..., 2])) > 14     # sublinierea roșie ondulată (corectură ortografică) leagă cuvintele între ele
+    dark = gray < 160
+    red &= gray > 70
+    if red.sum() and (red & dark).sum() < 0.35 * max(1, dark.sum()): gray[red] = 255  # doar dacă roșul nu e textul însuși
     ox, oy = off
     if not toks: return [], "none"
+    ml = _lines_and_words(gray, 0.0)
+    if len(ml) >= 2:                             # bloc cu mai multe rânduri: cuvintele se distribuie întâi pe rânduri (după lățime), apoi se aleg golurile mari DOAR în fiecare rând
+        res = _per_line_words(ml, toks, ox, oy)  # (numărarea „exactă" pe tot blocul poate nimeri numărul de cuvinte din întâmplare, cu cuvinte lipite/rupte)
+        if res: return res, "ranked-line"
     for k in (0.16, 0.12, 0.14, 0.19, 0.22, 0.26, 0.30, 0.10):
         lines = _lines_and_words(gray, k)
         if sum(len(l[2]) for l in lines) == len(toks):

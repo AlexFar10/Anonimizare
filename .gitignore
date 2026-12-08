@@ -1,6 +1,6 @@
-.venv/
-OXR_mlx/
-models_ner/
+.venv
+OXR_mlx
+models_ner
 openmed/
 presidio/
 __pycache__/
@@ -11,3 +11,5 @@ out/
 *.png
 *.jpg
 *.jpeg
+experiments/out/
+experiments/testset/

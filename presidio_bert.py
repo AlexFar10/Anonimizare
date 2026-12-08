@@ -68,14 +68,14 @@ def anonymize_text(text):
     """Text -> dict(entities, anonymized)."""
     ents = analyze_text(text); return dict(entities=ents, anonymized=replace_entities(text, ents))
 
-def entity_boxes(block, ent):
+def entity_boxes(block, ent, key="box"):
     """Pozițiile entității în pagină (o casetă pe linie), din casetele cuvintelor. Doar informație; imaginea nu se modifică."""
     per = {}
     for w in block["words"]:
         a, b = max(ent["start"], w["start"]), min(ent["end"], w["end"])
         if a >= b: continue
         if b < w["end"]: b = min(w["end"], b + 1)
-        x0, y0, x1, y1 = w["box"]; n = max(1, w["end"] - w["start"]); W = x1 - x0
+        x0, y0, x1, y1 = w.get(key, w["box"]); n = max(1, w["end"] - w["start"]); W = x1 - x0
         pd = 0.06 * W if block.get("align") == "proportional" else 0
         bx = [x0 + W * (a - w["start"]) / n - pd, y0, x0 + W * (b - w["start"]) / n + pd, y1]
         cur = per.setdefault(w["line"], bx)
@@ -92,7 +92,7 @@ def analyze_doc(doc):
                 continue
             for e in analyze_text(b["text"]):
                 ents.append(dict(page=pg["page"], block=b["id"], type=e["type"], kind="text", label=e["label"], text=e["text"],
-                                 start=e["start"], end=e["end"], score=e["score"], align=b["align"], boxes=entity_boxes(b, e)))
+                                 start=e["start"], end=e["end"], score=e["score"], align=b["align"], boxes=entity_boxes(b, e), boxes_ds=entity_boxes(b, e, "box_ds")))
     return ents
 
 def run_text(text, out_dir=None):

@@ -70,3 +70,22 @@ Același document fictiv, 25 de elemente (inclusiv ștampilă și semnătură):
 - O entitate NER nu mai traversează linii noi (înainte, „Batran\n\nMircea" ieșea ca un singur nume și era pierdut la suprapunerea cu emailul de pe linia următoare).
 - „data de 01.12.2026" se anonimizează doar ca dată (fără „data de").
 - Verificate manual pe cele 5 paragrafe de text curat: rezultatele rămân aceleași, cu excepția CNP-ului cu cifră de control greșită, care rămâne o limită cunoscută (apare ca `<CARD>`).
+
+## 5. Text înclinat: îndreptare (deskew) înainte de OXR
+
+Teste: 7 pagini fictive (dreaptă, rotită 2°/−3,5°/5°, înclinare locală, primele rânduri înclinate separat), 15 entități fiecare, poziții adevărate cunoscute (`experiments/bench.py`), plus documentul real „Adobe Scan" (3 rânduri de sus înclinate diferit, sublinieri roșii de corectură).
+
+**Fără îndreptare (OXR vechi)**
+- Pozițiile casetelor corecte: 27/90 pe 6 pagini (3/15 pe orice pagină înclinată); citire 0,88; pe pagina de 5°: 21 entități false, citire 0,72.
+- Documentul real: primele 2 rânduri lipseau complet (un filtru arunca blocul de 3 rânduri dacă modelul mai desena în el o casetă duplicat), casetele acopereau 2 rânduri odată.
+
+**Cu îndreptare + corecturi**
+- Pagini fictive: entități găsite 14–15/15, citire 0,98–0,99, poziții corecte 12–14/15 (9/15 la primele rânduri înclinate separat: limită rămasă).
+- Documentul real: se găsesc „Mircea cel Batran", „Arad" ×2, adresa, email, telefon, nume, dată; casetele cad pe cuvintele corecte.
+
+**Corecturi făcute**
+- `oxr.py`: un bloc text mare care conține blocuri mici se aruncă doar dacă cele mici îi acoperă ≥60%; altfel se păstrează cel mare (nu se mai pierd rânduri).
+- `common.align_words`: se ignoră sublinierile roșii ondulate și zona de jos a rândului la căutarea golurilor dintre cuvinte; blocurile cu mai multe rânduri distribuie cuvintele pe rânduri (mod `ranked-line`), nu pe tot blocul.
+- `deskew.py`: unghi global, apoi unghi pe rând (ancore la rândurile lungi, interpolate pe verticală).
+
+**Rămase**: CNP invalid („1234567890") și seria CI „AR 1234567" nu sunt recunoscute; înclinări locale puternice (rânduri vecine cu unghiuri foarte diferite) nu sunt rezolvate complet; tăierea în blocuri după `segmentation.py` nu a fost portată (blocurile din layout au fost suficiente după îndreptare).

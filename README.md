@@ -13,10 +13,16 @@ Pipeline simplu: **OXR** (citirea documentului) → **Presidio cu BERT** (detect
 
 GUI (toate cele trei moduri): `streamlit run main.py`
 
+## Text înclinat (deskew)
+
+OXR îndreaptă pagina înainte de citire, pe o **copie temporară în memorie** (`deskew.py`, adaptat din proiectul de la Procesarea Imaginilor: varianța profilului de proiecție orizontală). Se corectează un unghi pe pagină, apoi înclinarea fiecărui rând (pagini fotografiate/curbate). Casetele se mapează înapoi pe originalul neatins (`box`, plus poligonul `quad` pe bloc) și rămân și în coordonatele paginii îndreptate (`box_deskewed`, `box_ds`). În GUI, previzualizarea arată implicit pagina îndreptată; comutatorul „Arată originalul înclinat" o arată pe cea originală. `oxr.run(..., pre=None)` oprește îndreptarea.
+
+Teste: `experiments/make_testset.py` (pagini fictive înclinate + poziții adevărate) și `experiments/bench.py` (înainte/după).
+
 ## Module
 
 - `main.py` – doar interfața Streamlit
-- `oxr.py` – modul 1; `document.py` – export Markdown; `common.py` – pagini, JSON, aliniere cuvinte→casete
+- `oxr.py` – modul 1; `deskew.py` – îndreptare; `document.py` – export Markdown; `common.py` – pagini, JSON, aliniere cuvinte→casete
 - `presidio_bert.py` – modul 2; `recognizers.py` – regex românești (CNP strict, telefon cu context, adrese, cod poștal, IBAN, card, CI, email) + BERT NER
 - `pipeline.py` – modul 3; `config.py` – căi, etichete, praguri
 

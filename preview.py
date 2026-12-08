@@ -19,8 +19,10 @@ def _draw(image_bytes, items, thickness, label_size):
     """items: listă de (casetă [x0,y0,x1,y1], culoare, etichetă)."""
     im = Image.open(io.BytesIO(image_bytes)).convert("RGBA"); ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
     f = _font(label_size)
-    for box, col, label in items:
-        d.rectangle(box, fill=col + "40", outline=col, width=thickness)
+    for it in items:
+        box, col, label = it[:3]; quad = it[3] if len(it) > 3 else None
+        if quad: d.polygon([tuple(q) for q in quad], fill=col + "40", outline=col); d.line([tuple(q) for q in quad] + [tuple(quad[0])], fill=col, width=thickness)   # bloc înclinat: poligon, nu dreptunghi
+        else: d.rectangle(box, fill=col + "40", outline=col, width=thickness)
         if label:
             tb = d.textbbox((0, 0), label, font=f); w, h = tb[2] - tb[0] + 6, tb[3] - tb[1] + 6
             y = box[1] - h if box[1] - h >= 0 else box[1]
@@ -33,7 +35,7 @@ def oxr_preview(image_bytes, page, show_words=False):
     for b in page["blocks"]:
         c = color_for(b["type"], types)
         if show_words: items += [(w["box"], c, "") for w in b["words"]]
-        items.append((b["box"], c, b["type"]))
+        items.append((b["box"], c, b["type"], b.get("quad")))
     return _draw(image_bytes, items, 3, max(14, page["width"] // 70))
 
 def entities_preview(image_bytes, page, entities):
@@ -55,3 +57,10 @@ def highlight_markdown(text, entities, types=None):
         c = MD_COLORS[sorted(types).index(e["type"]) % len(MD_COLORS)]
         out.append(esc(text[pos:e["start"]])); out.append(f":{c}-background[{esc(text[e['start']:e['end']])}] :{c}-badge[{e['label'].strip('<>')}]"); pos = e["end"]
     return "".join(out) + esc(text[pos:])
+
+
+def straightened(page, entities=None):
+    """Aceeași pagină/entități, dar cu coordonatele paginii ÎNDREPTATE (box_deskewed / box_ds), pentru desen pe copia îndreptată din memorie."""
+    pg = dict(page, blocks=[dict(b, box=b.get("box_deskewed", b["box"]), quad=None, words=[dict(w, box=w.get("box_ds", w["box"])) for w in b.get("words", [])]) for b in page["blocks"]])
+    ents = None if entities is None else [dict(e, boxes=e.get("boxes_ds", e["boxes"])) for e in entities]
+    return pg, ents

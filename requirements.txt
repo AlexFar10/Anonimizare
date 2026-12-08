@@ -10,3 +10,4 @@ pymupdf
 mlx
 mlx-vlm
 watchdog
+torchvision

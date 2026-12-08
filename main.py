@@ -23,18 +23,23 @@ def show_entities(ents):
 
 def collect(out, doc):
     """Citește rezultatele (și paginile randate, pentru previzualizare) în memorie și șterge folderul temporar."""
-    r = (read(os.path.join(out, "document.md")), read(os.path.join(out, "oxr.json")), [read(os.path.join(out, p["image"]), "rb") for p in doc["pages"]])
+    r = (read(os.path.join(out, "document.md")), read(os.path.join(out, "oxr.json")),
+         [(read(os.path.join(out, p["image"]), "rb"), read(os.path.join(out, p["image_deskewed"]), "rb") if p.get("image_deskewed") else None) for p in doc["pages"]])   # (original, îndreptată sau None)
     shutil.rmtree(os.path.dirname(out), ignore_errors=True); return r
 
 def show_preview(doc, images, entities=None, key="pv"):
     """Fereastră de previzualizare: pagina originală cu ce s-a detectat (desenat doar pe o copie în memorie)."""
     n = len(doc["pages"]); i = st.slider("Pagina", 1, n, key=f"{key}_p") - 1 if n > 1 else 0
     page = doc["pages"][i]; img_col, list_col = st.columns([3, 2])
+    orig, ds = images[i] if isinstance(images[i], tuple) else (images[i], None)
     with img_col:
+        show_orig = st.toggle("Arată originalul înclinat", key=f"{key}_o", disabled=ds is None, help="Implicit se vede pagina îndreptată (copie temporară în memorie), pe care a citit OXR. Originalul nu e modificat.") if ds else True
+        base, pg, ents = (orig, page, entities) if show_orig else (ds, *preview.straightened(page, entities))
+        tag = "original" if show_orig else "îndreptată"
         if entities is None:
             words = st.toggle("Arată și casetele cuvintelor", key=f"{key}_w")
-            st.image(preview.oxr_preview(images[i], page, words), caption=f"Pagina {i+1}: casetele blocurilor", width="stretch")
-        else: st.image(preview.entities_preview(images[i], page, entities), caption=f"Pagina {i+1}: entități detectate", width="stretch")
+            st.image(preview.oxr_preview(base, pg, words), caption=f"Pagina {i+1} ({tag}): casetele blocurilor", width="stretch")
+        else: st.image(preview.entities_preview(base, pg, ents), caption=f"Pagina {i+1} ({tag}): entități detectate", width="stretch")
     with list_col:
         if entities is None: st.dataframe(pd.DataFrame([dict(bloc=b["id"], tip=b["type"], text=b["text"]) for b in page["blocks"]]), width="stretch")
         else: show_entities([e for e in entities if e["page"] == page["page"]])
@@ -77,7 +82,7 @@ def render_pages(f, n):
     """Pagini randate din documentul original (previzualizare la modul 2 cu oxr.json); folderul temporar se șterge imediat."""
     import common
     d, p = save_upload(f)
-    try: return [read(q, "rb") for q in common.load_pages(p, d)][:n]
+    try: return [(read(q, "rb"), None) for q in common.load_pages(p, d)][:n]
     finally: shutil.rmtree(d, ignore_errors=True)
 
 mode = st.segmented_control("Mod", ["1 · OXR", "2 · Presidio cu BERT", "3 · Pipeline complet"], default="3 · Pipeline complet", label_visibility="collapsed")
