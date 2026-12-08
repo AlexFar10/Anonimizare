@@ -62,3 +62,11 @@ Același document fictiv, 25 de elemente (inclusiv ștampilă și semnătură):
 - OXR nu citește tabelele ca tabele (le dă ca text simplu).
 - Ordinea de citire e aproximativă (sus→jos, stânga→dreapta), nu reală pe coloane.
 - Casetele cuvintelor din OXR sunt aliniate din pixeli: `exact`, `ranked` sau `proportional` (mai puțin precisă).
+
+## 4. Ajustări ulterioare (după teste pe un document real al utilizatorului)
+
+- Telefon cu cuvânt de context („telefon", „tel", „mobil"…) acceptă orice număr de 10 cifre care începe cu 0 (ex. `0987…`), nu doar prefixe românești valide.
+- Câmpuri de formular („Nume: …", „Prenume: …", „Nume și prenume: …") sunt recunoscute ca persoană chiar dacă BERT nu le prinde singure.
+- O entitate NER nu mai traversează linii noi (înainte, „Batran\n\nMircea" ieșea ca un singur nume și era pierdut la suprapunerea cu emailul de pe linia următoare).
+- „data de 01.12.2026" se anonimizează doar ca dată (fără „data de").
+- Verificate manual pe cele 5 paragrafe de text curat: rezultatele rămân aceleași, cu excepția CNP-ului cu cifră de control greșită, care rămâne o limită cunoscută (apare ca `<CARD>`).

@@ -27,10 +27,21 @@ def analyze_text(text):
     """-> listă de dict(type, start, end, score, text, label) după uniune, curățare și rezolvarea suprapunerilor."""
     res = get_engine().analyze(text=text, language="ro", score_threshold=0.0)
     items = [dict(type=r.entity_type, start=r.start, end=r.end, score=round(float(r.score), 3)) for r in res if r.entity_type in config.ENTITY_LABELS]
+    split = []                                         # o entitate NER nu traversează linii (ex. „Batran\n\nMircea" = două intrări)
+    for it in items:
+        if it["type"] in REGEX_TYPES or "\n" not in text[it["start"]:it["end"]]: split.append(it); continue
+        for m in re.finditer(r"[^\n]+", text[it["start"]:it["end"]]):
+            s, e = it["start"] + m.start(), it["start"] + m.end()
+            if text[s:e].strip(): split.append(dict(it, start=s, end=e))
+    items = split
     for it in items:                                   # NER: extinde la limitele cuvântului
         if it["type"] not in REGEX_TYPES:
             while it["start"] > 0 and text[it["start"]-1].isalnum() and text[it["start"]].isalnum(): it["start"] -= 1
             while it["end"] < len(text) and text[it["end"]].isalnum() and text[it["end"]-1].isalnum(): it["end"] += 1
+    for it in items:                                   # „data de 01.12.2026" -> doar data
+        if it["type"] == "DATE_TIME":
+            m = re.match(r"^(?:la\s+)?(?:data(?:\s+de)?|din|pe)\s+(?=\d)", text[it["start"]:it["end"]], re.I)
+            if m: it["start"] += m.end()
     for it in items:                                   # curățare nume: scoate titluri / cuvinte-stop
         if it["type"] == "PERSON":
             m = TITLES.match(text[it["start"]:it["end"]])

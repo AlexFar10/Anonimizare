@@ -52,7 +52,7 @@ def iban_ok(i):
 class RegexRO(EntityRecognizer):
     """Un singur recognizer cu mai multe pattern-uri validate."""
     def __init__(self):
-        super().__init__(supported_entities=["RO_CNP", "IBAN_CODE", "PHONE_NUMBER", "CREDIT_CARD", "RO_CI", "EMAIL_ADDRESS", "ADDRESS", "POSTAL_CODE"],
+        super().__init__(supported_entities=["PERSON", "RO_CNP", "IBAN_CODE", "PHONE_NUMBER", "CREDIT_CARD", "RO_CI", "EMAIL_ADDRESS", "ADDRESS", "POSTAL_CODE"],
                          name="RegexRO", supported_language="ro")
     def load(self): pass
     def analyze(self, text, entities, nlp_artifacts=None):
@@ -67,6 +67,13 @@ class RegexRO(EntityRecognizer):
             add("IBAN_CODE", m, 1.0 if iban_ok(re.sub(r"\s", "", m.group())) else 0.6)
         for m in re.finditer(r"(?<![\d\w])(?:\+40|0040|0)\s?[237]\d{2}[\s.\-]?\d{3}[\s.\-]?\d{3}(?!\d)", text):
             add("PHONE_NUMBER", m, 0.95 if near_ctx(text, m.start(), m.end(), CTX_TEL, 15, 0) else 0.85)
+        # telefon cu cuvânt de context (ex. „telefon 0987…"): acceptă orice număr de 10 cifre care începe cu 0, nu doar prefixe românești valide
+        for m in re.finditer(r"(?<![\d\w])0\d{3}[\s.\-]?\d{3}[\s.\-]?\d{3}(?!\d)", text):
+            if near_ctx(text, m.start(), m.end(), CTX_TEL, 25, 0): add("PHONE_NUMBER", m, 0.8)
+        # câmpuri de formular: „Nume: Mircea", „Prenume: Batran", „Nume și prenume: Ion Popescu"
+        for m in re.finditer(r"\b(?:prenume(?:le)?|nume(?:le)?(?:\s+(?:și|si)\s+prenume(?:le)?)?)[ \t]*:[ \t]*"
+                             r"([^\W\d_][\w'’\-]*(?:[ \t]+(?!(?:prenume|nume)\b)[^\W\d_][\w'’\-]*){0,3})", text, re.I):
+            if not re.search(r"\b(?:SRL|SA|SC|S\.C\.|PFA|ONG)\b", m.group(1)): add("PERSON", m, 0.85, 1)
         for m in re.finditer(r"(?<!\d)(?:\d[ \-]?){12,18}\d(?!\d)", text):
             d = re.sub(r"\D", "", m.group())
             if 13 <= len(d) <= 19 and luhn_ok(d) and not (len(d) == 13 and d[0] in "12345678" and cnp_ok(d)): add("CREDIT_CARD", m, 0.9)

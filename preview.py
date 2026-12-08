@@ -42,3 +42,16 @@ def entities_preview(image_bytes, page, entities):
     for e in ents:
         c = color_for(e["type"], types); items += [(b, c, e["label"]) for b in e["boxes"]]
     return _draw(image_bytes, items, 3, max(14, page["width"] // 70))
+
+# --- text evidențiat (markdown Streamlit) ---
+MD_COLORS = ["red", "orange", "green", "blue", "violet", "gray"]
+_ESC = str.maketrans({c: "\\" + c for c in "\\`*_{}[]()#+-.!|<>~$:&"})
+
+def highlight_markdown(text, entities, types=None):
+    """Textul cu entitățile evidențiate colorat și cu eticheta lângă (`:red-background[text] :red-badge[NUME]`)."""
+    types = types or {e["type"] for e in entities}; out, pos = [], 0
+    esc = lambda t: t.translate(_ESC).replace("\n", "  \n")
+    for e in sorted(entities, key=lambda e: e["start"]):
+        c = MD_COLORS[sorted(types).index(e["type"]) % len(MD_COLORS)]
+        out.append(esc(text[pos:e["start"]])); out.append(f":{c}-background[{esc(text[e['start']:e['end']])}] :{c}-badge[{e['label'].strip('<>')}]"); pos = e["end"]
+    return "".join(out) + esc(text[pos:])

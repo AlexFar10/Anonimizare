@@ -17,8 +17,8 @@ def read(path, mode="r"):
     with open(path, mode, **({} if "b" in mode else {"encoding": "utf-8"})) as f: return f.read()
 
 def show_entities(ents):
-    st.dataframe(pd.DataFrame([dict(pagina=e.get("page", ""), bloc=e.get("block", ""), tip=e["type"], text=e["text"], scor=e["score"], eticheta=e["label"]) for e in ents]),
-                 width="stretch")
+    df = pd.DataFrame([dict(pagina=e.get("page"), bloc=e.get("block"), tip=e["type"], text=e["text"], scor=e["score"], eticheta=e["label"]) for e in ents])
+    st.dataframe(df.dropna(axis=1, how="all"), width="stretch")   # pagina/bloc dispar când intrarea e text simplu
 
 def collect(out, doc):
     """Citește rezultatele (și paginile randate, pentru previzualizare) în memorie și șterge folderul temporar."""
@@ -48,13 +48,36 @@ def show_oxr(doc, md, js, images):
     with st.expander("Document editabil"): st.markdown(md)
     st.dataframe(pd.DataFrame([dict(pagina=p["page"], bloc=b["id"], tip=b["type"], aliniere=b["align"], text=b["text"]) for p in doc["pages"] for b in p["blocks"]]), width="stretch")
 
-def show_presidio(r, name):
-    st.metric("Entități", len(r["entities"]))
-    show_entities([e for e in r["entities"] if e.get("kind", "text") == "text"])
-    st.text_area("Text anonimizat", r["anonymized"], height=300, key=f"ta_{name}")
+def show_highlighted(source, ents, doc):
+    """Textul cu entitățile evidențiate. Pentru oxr.json: pe blocuri, în ordinea paginilor."""
+    if doc is None: st.markdown(preview.highlight_markdown(source, ents, {e["type"] for e in ents}))
+    else:
+        types = {e["type"] for e in ents}
+        for p in doc["pages"]:
+            for b in p["blocks"]:
+                if b["kind"] == "text": st.markdown(preview.highlight_markdown(b["text"], [e for e in ents if e["block"] == b["id"]], types))
+
+def show_presidio(r, name, source, doc=None, images=None):
+    """Rezultat Presidio: previzualizare pagină (dacă avem imaginea), text evidențiat, entități, text anonimizat."""
+    ents = [e for e in r["entities"] if e.get("kind", "text") == "text"]
+    st.metric("Entități", len(ents))
+    names = (["Previzualizare pagină"] if images else []) + ["Text evidențiat", "Entități", "Text anonimizat"]
+    tabs = dict(zip(names, st.tabs(names)))
+    if images:
+        with tabs["Previzualizare pagină"]: show_preview(doc, images, r["entities"], key=f"pv_{name}")
+    with tabs["Text evidențiat"]: show_highlighted(source, ents, doc)
+    with tabs["Entități"]: show_entities(ents)
+    with tabs["Text anonimizat"]: st.text_area("Text anonimizat", r["anonymized"], height=300, key=f"ta_{name}", label_visibility="collapsed")
     c = st.container(horizontal=True)
-    c.download_button("Text anonimizat", r["anonymized"], f"anonymized_{name}.txt" if name == "txt" else f"anonymized_{name}.md", icon=":material/download:", key=f"dl1_{name}")
+    c.download_button("Text anonimizat", r["anonymized"], f"anonymized_{name}.txt" if doc is None else f"anonymized_{name}.md", icon=":material/download:", key=f"dl1_{name}")
     c.download_button("Entități (json)", json.dumps(dict(entities=r["entities"]), ensure_ascii=False, indent=1), f"entities_{name}.json", icon=":material/download:", key=f"dl2_{name}")
+
+def render_pages(f, n):
+    """Pagini randate din documentul original (previzualizare la modul 2 cu oxr.json); folderul temporar se șterge imediat."""
+    import common
+    d, p = save_upload(f)
+    try: return [read(q, "rb") for q in common.load_pages(p, d)][:n]
+    finally: shutil.rmtree(d, ignore_errors=True)
 
 mode = st.segmented_control("Mod", ["1 · OXR", "2 · Presidio cu BERT", "3 · Pipeline complet"], default="3 · Pipeline complet", label_visibility="collapsed")
 
@@ -68,13 +91,19 @@ if mode == "1 · OXR":
     if S.get("r1"): show_oxr(*S.r1)
 
 elif mode == "2 · Presidio cu BERT":
-    st.caption("Fișier text (.txt / .md) sau oxr.json (din modulul 1) → entități + text anonimizat.")
+    st.caption("Fișier text (.txt / .md) sau oxr.json (din modulul 1) → entități + text anonimizat. Cu oxr.json poți încărca și documentul original, pentru previzualizarea paginii.")
     f = st.file_uploader("Text sau oxr.json", type=["txt", "md", "json"], key="f2")
+    is_json = f is not None and f.name.lower().endswith(".json")
+    orig = st.file_uploader("Documentul original (opțional, pentru previzualizarea paginii)", type=["pdf", "png", "jpg", "jpeg"], key="f2o", disabled=not is_json)
     if st.button("Detectează și anonimizează", type="primary", disabled=f is None):
-        import presidio_bert, common
+        import presidio_bert
         with st.spinner("Presidio + BERT…"):
-            if f.name.lower().endswith(".json"): S.r2 = (presidio_bert.run_doc(json.loads(f.getvalue())), "doc")
-            else: S.r2 = (presidio_bert.run_text(f.getvalue().decode("utf-8", "replace")), "txt")
+            if is_json:
+                doc = json.loads(f.getvalue()); imgs = render_pages(orig, len(doc["pages"])) if orig else None
+                if imgs is not None and len(imgs) != len(doc["pages"]): imgs = None; st.warning("Numărul de pagini din document nu corespunde cu oxr.json; fără previzualizare de pagină.")
+                S.r2 = (presidio_bert.run_doc(doc), "doc", None, doc, imgs)
+            else:
+                text = f.getvalue().decode("utf-8", "replace"); S.r2 = (presidio_bert.run_text(text), "txt", text, None, None)
     if S.get("r2"): show_presidio(*S.r2)
 
 else:
@@ -86,7 +115,6 @@ else:
         with st.spinner("OXR + Presidio rulează…"): doc, r = pipeline.run(p, out); S.r3 = (doc, r, *collect(out, doc))
     if S.get("r3"):
         doc, r, md, js, images = S.r3
-        st.metric("Timp total", f"{r['timing']['total_s']} s")
-        show_presidio(r, "doc")
-        st.subheader("Previzualizare"); show_preview(doc, images, r["entities"], key="pl")
+        st.caption(f"Timp total: {r['timing']['total_s']} s")
+        show_presidio(r, "doc", None, doc, images)
         with st.expander("Rezultatul OXR (fără anonimizare)"): show_oxr(doc, md, js, images)
