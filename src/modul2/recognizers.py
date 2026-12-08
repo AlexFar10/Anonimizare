@@ -53,7 +53,7 @@ def iban_ok(iban):
     return int("".join(str(int(c, 36)) for c in rearranged)) % 97 == 1
 
 
-def near_ctx(text, start, end, words, before=40, after=15):
+def near_ctx(text, start, end, words, before=config.CTX_WINDOW[0], after=config.CTX_WINDOW[1]):
     """Există un cuvânt de context lângă entitate?"""
     around = text[max(0, start - before):start].lower() + " " + text[end:end + after].lower()
     return any(w in around for w in words)
@@ -91,36 +91,36 @@ class RegexRO(EntityRecognizer):
             cnp = m.group()
             ctx = near_ctx(text, m.start(), m.end(), config.CTX_CNP)
             if cnp_strict(cnp):
-                out.append(self._result("RO_CNP", m, 1.0 if ctx else 0.95))
+                out.append(self._result("RO_CNP", m, config.SCORE_CNP[0] if ctx else config.SCORE_CNP[1]))
             elif cnp_structure_ok(cnp):         # cifră de control greșită: probabil eroare OCR
-                out.append(self._result("RO_CNP", m, 0.8 if ctx else 0.6))
+                out.append(self._result("RO_CNP", m, config.SCORE_CNP_BAD_CHECK[0] if ctx else config.SCORE_CNP_BAD_CHECK[1]))
             elif ctx and 1 <= int(cnp[3:5]) <= 12:
-                out.append(self._result("RO_CNP", m, 0.6))
+                out.append(self._result("RO_CNP", m, config.SCORE_CNP_CONTEXT_ONLY))
         return out
 
     def _iban(self, text):
         out = []
         for m in config.RE_IBAN.finditer(text):
             valid = iban_ok(re.sub(r"\s", "", m.group()))
-            out.append(self._result("IBAN_CODE", m, 1.0 if valid else 0.6))
+            out.append(self._result("IBAN_CODE", m, config.SCORE_IBAN[0] if valid else config.SCORE_IBAN[1]))
         return out
 
     def _phone(self, text):
         out = []
         for m in config.RE_PHONE.finditer(text):
-            ctx = near_ctx(text, m.start(), m.end(), config.CTX_TEL, 15, 0)
-            out.append(self._result("PHONE_NUMBER", m, 0.95 if ctx else 0.85))
+            ctx = near_ctx(text, m.start(), m.end(), config.CTX_TEL, *config.CTX_WINDOW_PHONE)
+            out.append(self._result("PHONE_NUMBER", m, config.SCORE_PHONE[0] if ctx else config.SCORE_PHONE[1]))
         return out
 
     def _phone_with_context(self, text):
         """Cu cuvânt de context („telefon 0987…") se acceptă orice număr de 10 cifre care începe cu 0."""
-        return [self._result("PHONE_NUMBER", m, 0.8)
+        return [self._result("PHONE_NUMBER", m, config.SCORE_PHONE_CONTEXT)
                 for m in config.RE_PHONE_CONTEXT.finditer(text)
-                if near_ctx(text, m.start(), m.end(), config.CTX_TEL, 25, 0)]
+                if near_ctx(text, m.start(), m.end(), config.CTX_TEL, *config.CTX_WINDOW_PHONE_LOOSE)]
 
     def _form_names(self, text):
         """Câmpuri de formular: „Nume: Mircea", „Prenume: Batran", „Nume și prenume: Ion Popescu"."""
-        return [self._result("PERSON", m, 0.85, 1)
+        return [self._result("PERSON", m, config.SCORE_FORM_NAME, 1)
                 for m in config.FORM_FIELD.finditer(text) if not config.COMPANY.search(m.group(1))]
 
     def _card(self, text):
@@ -129,23 +129,23 @@ class RegexRO(EntityRecognizer):
             digits = re.sub(r"\D", "", m.group())
             looks_like_cnp = len(digits) == 13 and digits[0] in "12345678" and cnp_ok(digits)
             if 13 <= len(digits) <= 19 and luhn_ok(digits) and not looks_like_cnp:
-                out.append(self._result("CREDIT_CARD", m, 0.9))
+                out.append(self._result("CREDIT_CARD", m, config.SCORE_CARD))
         return out
 
     def _ci(self, text):
-        return [self._result("RO_CI", m, 0.85) for m in config.CI_SERIES.finditer(text)]
+        return [self._result("RO_CI", m, config.SCORE_CI) for m in config.CI_SERIES.finditer(text)]
 
     def _address(self, text):
-        return [self._result("ADDRESS", m, 0.85) for m in config.STREET.finditer(text)]
+        return [self._result("ADDRESS", m, config.SCORE_ADDRESS) for m in config.STREET.finditer(text)]
 
     def _postal_code(self, text):
         """Cod poștal: 6 cifre, doar cu cuvânt de context."""
-        return [self._result("POSTAL_CODE", m, 0.7)
+        return [self._result("POSTAL_CODE", m, config.SCORE_POSTAL)
                 for m in config.RE_POSTAL.finditer(text)
-                if near_ctx(text, m.start(), m.end(), config.CTX_POSTAL, 18, 0)]
+                if near_ctx(text, m.start(), m.end(), config.CTX_POSTAL, *config.CTX_WINDOW_POSTAL)]
 
     def _email(self, text):
-        return [self._result("EMAIL_ADDRESS", m, 1.0) for m in config.RE_EMAIL.finditer(text)]
+        return [self._result("EMAIL_ADDRESS", m, config.SCORE_EMAIL) for m in config.RE_EMAIL.finditer(text)]
 
 
 # --- BERT NER ---

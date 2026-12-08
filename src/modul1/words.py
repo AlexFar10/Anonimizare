@@ -4,8 +4,7 @@ import re
 import cv2
 import numpy as np
 
-GAP_RATIOS = (0.16, 0.12, 0.14, 0.19, 0.22, 0.26, 0.30, 0.10)
-BODY_FRACTION = 0.86      # părțile de jos ale rândului (sublinieri, cozi) nu intră în căutarea golurilor
+import config
 
 
 def align_words(crop_rgb, text, offset):
@@ -24,7 +23,7 @@ def align_words(crop_rgb, text, offset):
         if words:
             return _place(words, ox, oy), "ranked-line"
 
-    for ratio in GAP_RATIOS:
+    for ratio in config.GAP_RATIOS:
         lines = _lines_and_words(gray, ratio)
         if sum(len(ws) for _, _, ws in lines) == len(tokens):
             return _place(_flatten(tokens, lines), ox, oy), "exact"
@@ -41,10 +40,10 @@ def _gray_without_red_underline(crop_rgb):
     rgb = np.array(crop_rgb)
     gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
     channels = rgb.astype(int)
-    red = (channels[..., 0] - np.maximum(channels[..., 1], channels[..., 2])) > 14
-    dark = gray < 160
-    red &= gray > 70
-    if red.sum() and (red & dark).sum() < 0.35 * max(1, dark.sum()):
+    red = (channels[..., 0] - np.maximum(channels[..., 1], channels[..., 2])) > config.RED_MIN_DIFF
+    dark = gray < config.RED_DARK_BELOW
+    red &= gray > config.RED_MIN_GRAY
+    if red.sum() and (red & dark).sum() < config.RED_MAX_SHARE * max(1, dark.sum()):
         gray[red] = 255
     return gray
 
@@ -68,12 +67,12 @@ def _lines_and_words(gray, gap_ratio):
     """-> [(y0, y1, [(x0, x1), ...])]: rânduri de cerneală și componentele lor pe orizontală.
     Componentele separate printr-un gol mai mic de gap_ratio * înălțimea rândului se unesc."""
     ink = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1] > 0
-    rows = _runs(ink.sum(1) > max(1, 0.004 * ink.shape[1]), 3)
+    rows = _runs(ink.sum(1) > max(1, config.ROW_INK_FRACTION * ink.shape[1]), config.ROW_MIN_HEIGHT)
 
     lines = []
     for y0, y1 in rows:
         height = y1 - y0
-        body = ink[y0:y0 + max(2, int(BODY_FRACTION * height))]
+        body = ink[y0:y0 + max(2, int(config.BODY_FRACTION * height))]
         columns = _runs(body.sum(0) > 0, 1)
         if not columns:
             continue
@@ -206,7 +205,7 @@ def _ranked_words(tokens, lines):
 
 
 def _proportional_words(gray, text, tokens, ox, oy):
-    lines = _lines_and_words(gray, 0.16)
+    lines = _lines_and_words(gray, config.FALLBACK_GAP_RATIO)
     if not lines:
         height, width = gray.shape
         lines = [(0, height, [(0, width)])]

@@ -61,4 +61,4 @@ def area(box):
 
 def sort_reading_order(blocks):
     """Ordine aproximativă: sus -> jos, apoi stânga -> dreapta (nu e ordine reală pe coloane)."""
-    return sorted(blocks, key=lambda b: (round(b["box"][1] / 25), b["box"][0]))
+    return sorted(blocks, key=lambda b: (round(b["box"][1] / config.READING_ROW_HEIGHT), b["box"][0]))

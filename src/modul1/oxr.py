@@ -26,13 +26,6 @@ import document
 import output
 import words
 
-PROMPTS = {
-    "Formula": "Recognize the formula of the image into KaTex format.",
-    "Code Block": "Recognize the code of the image into markdown code format.",
-}
-TEXT_PROMPT = "Recognize the content of the image."
-NONTEXT = {"Picture", "Stamp", "Chemical Structure"}
-
 
 def run(input_path, out_dir, pre="auto"):
     """Rulează OXR. pre: 'auto' = îndreptare, None = fără, sau o funcție pagină -> (pagină, back, info)."""
@@ -93,10 +86,10 @@ class _Engine:
 
         crop.save(self.crop_path)
         prompt = apply_chat_template(self.processor, self.model.config,
-                                     PROMPTS.get(region_type, TEXT_PROMPT), num_images=1)
+                                     config.BLOCK_PROMPTS.get(region_type, config.TEXT_PROMPT), num_images=1)
         t = time.time()
         text = generate(self.model, self.processor, prompt, image=[self.crop_path],
-                        max_tokens=2048, temperature=0.0).text.strip()
+                        max_tokens=config.OCR_MAX_TOKENS, temperature=0.0).text.strip()
         self.ocr_s += time.time() - t
         return text
 
@@ -145,7 +138,7 @@ def _read_block(engine, image, region, block_id, page_number):
     box = [max(0, x0), max(0, y0), min(image.width, x1), min(image.height, y1)]
     block = dict(id=block_id, page=page_number, type=region["type"], layout_score=round(region["score"], 3), box=box)
 
-    if region["type"] in NONTEXT:
+    if region["type"] in config.NONTEXT_TYPES:
         return dict(block, kind="nontext", text="", words=[], align="none")
 
     crop = image.crop(tuple(box))
@@ -170,13 +163,13 @@ def select_regions(candidates):
     """Elimină dublurile, textul inclus în alte regiuni și elementele nețextuale incluse în altele."""
     regions = []
     for c in candidates:
-        if all(common.iou(c["box"], r["box"]) < 0.7 for r in regions):
+        if all(common.iou(c["box"], r["box"]) < config.DUPLICATE_IOU for r in regions):
             regions.append(c)
 
     drop = _contained_text(regions)
     regions = [r for r in regions if id(r) not in drop]
 
-    nontext = [r for r in regions if r["type"] in NONTEXT]
+    nontext = [r for r in regions if r["type"] in config.NONTEXT_TYPES]
     return [r for r in regions if not _inside_nontext(r, nontext)]
 
 
@@ -184,19 +177,19 @@ def _inside(a, b):
     """Cel puțin 85% din aria lui a e în b."""
     ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
     iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
-    return ix * iy >= 0.85 * common.area(a)
+    return ix * iy >= config.INSIDE_FRACTION * common.area(a)
 
 
 def _contained_text(regions):
     """Idurile regiunilor text de eliminat. Un bloc mare cu blocuri text înăuntru se elimină doar dacă
     cele mici îi acoperă cea mai mare parte; altfel se păstrează cel mare (altfel s-ar pierde rândurile neacoperite)."""
-    texts = [r for r in regions if r["type"] not in NONTEXT]
+    texts = [r for r in regions if r["type"] not in config.NONTEXT_TYPES]
     drop = set()
     for big in texts:
         inner = [o for o in texts if o is not big and _inside(o["box"], big["box"])]
         if not inner:
             continue
-        if sum(common.area(o["box"]) for o in inner) >= 0.6 * common.area(big["box"]):
+        if sum(common.area(o["box"]) for o in inner) >= config.INNER_COVERAGE * common.area(big["box"]):
             drop.add(id(big))
         else:
             drop.update(id(o) for o in inner)
@@ -208,7 +201,7 @@ def _inside_nontext(region, nontext):
     for other in nontext:
         if other is region or not _inside(region["box"], other["box"]):
             continue
-        if region["type"] not in NONTEXT:
+        if region["type"] not in config.NONTEXT_TYPES:
             return True
         if common.iou(region["box"], other["box"]) < 1 and common.area(other["box"]) > common.area(region["box"]):
             return True

@@ -4,6 +4,7 @@ Recognizere: bert-base-romanian-ner (nume, locații, organizații, date) + regex
 Folosire: python presidio_bert.py input.(txt|md|json) out_dir   (json = oxr.json din modulul 1)
 Ieșire: entities.json și anonymized.txt (anonymized.md pentru oxr.json).
 """
+import functools
 import json
 import logging
 import os
@@ -21,15 +22,10 @@ sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__p
 import config
 import output
 
-_engine = None
 
-
+@functools.lru_cache(maxsize=None)
 def get_engine():
     """AnalyzerEngine Presidio doar cu BERT + regex (fără modele spaCy)."""
-    global _engine
-    if _engine:
-        return _engine
-
     from presidio_analyzer import AnalyzerEngine, RecognizerRegistry
     from presidio_analyzer.nlp_engine import NoOpNlpEngine
 
@@ -40,8 +36,7 @@ def get_engine():
     registry.add_recognizer(BertNerRO(config.BERT_NER_MODEL))
 
     nlp = NoOpNlpEngine(models=[{"lang_code": "ro", "model_name": "none"}])
-    _engine = AnalyzerEngine(nlp_engine=nlp, registry=registry, supported_languages=["ro"])
-    return _engine
+    return AnalyzerEngine(nlp_engine=nlp, registry=registry, supported_languages=["ro"])
 
 
 # --- text -> entități ---
@@ -162,7 +157,7 @@ def entity_boxes(block, entity, key="box"):
         x0, y0, x1, y1 = word.get(key, word["box"])
         chars = max(1, word["end"] - word["start"])
         width = x1 - x0
-        pad = 0.06 * width if block.get("align") == "proportional" else 0
+        pad = config.PROPORTIONAL_PAD * width if block.get("align") == "proportional" else 0
         box = [x0 + width * (a - word["start"]) / chars - pad, y0,
                x0 + width * (b - word["start"]) / chars + pad, y1]
 

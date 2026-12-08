@@ -16,15 +16,10 @@ sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__p
 import pandas as pd
 import streamlit as st
 
+import config
 import preview
 
 importlib.reload(preview)   # modul fără stare: modificările se văd fără restart
-
-DOC_TYPES = ["pdf", "png", "jpg", "jpeg"]
-S = st.session_state
-
-st.set_page_config(page_title="Anonimizare documente", layout="wide")
-st.title("Anonimizare documente")
 
 
 # --- fișiere ---
@@ -175,7 +170,7 @@ def show_presidio(result, name, source, doc=None, images=None):
 
 def mode_oxr():
     st.caption("Imagine / PDF → fișier editabil (.md) + JSON cu pozițiile blocurilor și cuvintelor. Imaginea nu este modificată.")
-    uploaded = st.file_uploader("Document (PDF, PNG, JPG)", type=DOC_TYPES, key="f1")
+    uploaded = st.file_uploader("Document (PDF, PNG, JPG)", type=config.DOC_TYPES, key="f1")
     if st.button("Rulează OXR", type="primary", disabled=uploaded is None):
         import oxr
 
@@ -183,9 +178,9 @@ def mode_oxr():
         out = os.path.join(folder, "out")
         with st.spinner("OXR rulează…"):
             doc = oxr.run(path, out)
-            S.r1 = (doc, *collect(out, doc))
-    if S.get("r1"):
-        show_oxr(*S.r1)
+            st.session_state.r1 = (doc, *collect(out, doc))
+    if st.session_state.get("r1"):
+        show_oxr(*st.session_state.r1)
 
 
 def mode_presidio():
@@ -194,7 +189,7 @@ def mode_presidio():
     uploaded = st.file_uploader("Text sau oxr.json", type=["txt", "md", "json"], key="f2")
     is_json = uploaded is not None and uploaded.name.lower().endswith(".json")
     original = st.file_uploader("Documentul original (opțional, doar împreună cu oxr.json, pentru previzualizarea paginii)",
-                                type=DOC_TYPES, key="f2o")
+                                type=config.DOC_TYPES, key="f2o")
     if original is not None and not is_json:
         st.info("Documentul original e folosit doar cu oxr.json (are pozițiile); cu text simplu nu se poate desena pe pagină.")
 
@@ -203,12 +198,12 @@ def mode_presidio():
 
         with st.spinner("Presidio + BERT…"):
             if is_json:
-                S.r2 = _presidio_on_oxr_json(uploaded, original)
+                st.session_state.r2 = _presidio_on_oxr_json(uploaded, original)
             else:
                 text = uploaded.getvalue().decode("utf-8", "replace")
-                S.r2 = (presidio_bert.run_text(text), "txt", text, None, None)
-    if S.get("r2"):
-        show_presidio(*S.r2)
+                st.session_state.r2 = (presidio_bert.run_text(text), "txt", text, None, None)
+    if st.session_state.get("r2"):
+        show_presidio(*st.session_state.r2)
 
 
 def _presidio_on_oxr_json(uploaded, original):
@@ -225,7 +220,7 @@ def _presidio_on_oxr_json(uploaded, original):
 def mode_pipeline():
     st.caption("Imagine / PDF → OXR → Presidio cu BERT. Rezultat: document editabil anonimizat + JSON cu entități și poziții. "
                "Imaginea nu este modificată.")
-    uploaded = st.file_uploader("Document (PDF, PNG, JPG)", type=DOC_TYPES, key="f3")
+    uploaded = st.file_uploader("Document (PDF, PNG, JPG)", type=config.DOC_TYPES, key="f3")
     if st.button("Rulează pipeline-ul", type="primary", disabled=uploaded is None):
         import pipeline
 
@@ -233,16 +228,21 @@ def mode_pipeline():
         out = os.path.join(folder, "out")
         with st.spinner("OXR + Presidio rulează…"):
             doc, result = pipeline.run(path, out)
-            S.r3 = (doc, result, *collect(out, doc))
+            st.session_state.r3 = (doc, result, *collect(out, doc))
 
-    if S.get("r3"):
-        doc, result, md, js, images = S.r3
+    if st.session_state.get("r3"):
+        doc, result, md, js, images = st.session_state.r3
         st.caption(f"Timp total: {result['timing']['total_s']} s")
         show_presidio(result, "doc", None, doc, images)
         with st.expander("Rezultatul OXR (fără anonimizare)"):
             show_oxr(doc, md, js, images)
 
 
-mode = st.segmented_control("Mod", ["1 · OXR", "2 · Presidio cu BERT", "3 · Pipeline complet"],
-                            default="3 · Pipeline complet", label_visibility="collapsed")
-{"1 · OXR": mode_oxr, "2 · Presidio cu BERT": mode_presidio}.get(mode, mode_pipeline)()
+def main():
+    st.set_page_config(page_title=config.PAGE_TITLE, layout="wide")
+    st.title(config.PAGE_TITLE)
+    mode = st.segmented_control("Mod", config.MODES, default=config.DEFAULT_MODE, label_visibility="collapsed")
+    dict(zip(config.MODES, (mode_oxr, mode_presidio, mode_pipeline)))[mode or config.DEFAULT_MODE]()
+
+
+main()

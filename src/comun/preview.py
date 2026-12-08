@@ -3,15 +3,10 @@ import io
 
 from PIL import Image, ImageDraw, ImageFont
 
-COLORS = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#008080", "#9a6324", "#800000", "#808000", "#000075"]
-FONTS = ["/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-         "/Library/Fonts/Arial Unicode.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
-MD_COLORS = ["red", "orange", "green", "blue", "violet", "gray"]
-MD_ESCAPE = str.maketrans({c: "\\" + c for c in "\\`*_{}[]()#+-.!|<>~$:&"})
-
+import config
 
 def _font(size):
-    for path in FONTS:
+    for path in config.FONT_PATHS:
         try:
             return ImageFont.truetype(path, size)
         except OSError:
@@ -20,7 +15,7 @@ def _font(size):
 
 
 def color_for(key, keys):
-    return COLORS[sorted(keys).index(key) % len(COLORS)]
+    return config.BOX_COLORS[sorted(keys).index(key) % len(config.BOX_COLORS)]
 
 
 def _draw(image_bytes, items, thickness, label_size):
@@ -59,7 +54,7 @@ def oxr_preview(image_bytes, page, show_words=False):
         if show_words:
             items += [(w["box"], color, "") for w in block["words"]]
         items.append((block["box"], color, block["type"], block.get("quad")))
-    return _draw(image_bytes, items, 3, max(14, page["width"] // 70))
+    return _draw(image_bytes, items, config.BOX_THICKNESS, max(config.LABEL_MIN_SIZE, page["width"] // config.LABEL_PAGE_DIVISOR))
 
 
 def entities_preview(image_bytes, page, entities):
@@ -70,7 +65,7 @@ def entities_preview(image_bytes, page, entities):
     for entity in mine:
         color = color_for(entity["type"], types)
         items += [(box, color, entity["label"]) for box in entity["boxes"]]
-    return _draw(image_bytes, items, 3, max(14, page["width"] // 70))
+    return _draw(image_bytes, items, config.BOX_THICKNESS, max(config.LABEL_MIN_SIZE, page["width"] // config.LABEL_PAGE_DIVISOR))
 
 
 def straightened(page, entities=None):
@@ -86,11 +81,12 @@ def straightened(page, entities=None):
 def highlight_markdown(text, entities, types=None):
     """Textul cu entitățile evidențiate și eticheta lângă (`:red-background[text] :red-badge[NUME]`)."""
     types = types or {e["type"] for e in entities}
-    escape = lambda t: t.translate(MD_ESCAPE).replace("\n", "  \n")
+    table = str.maketrans({c: "\\" + c for c in config.MD_ESCAPE_CHARS})
+    escape = lambda t: t.translate(table).replace("\n", "  \n")
 
     out, pos = [], 0
     for e in sorted(entities, key=lambda e: e["start"]):
-        color = MD_COLORS[sorted(types).index(e["type"]) % len(MD_COLORS)]
+        color = config.MD_COLORS[sorted(types).index(e["type"]) % len(config.MD_COLORS)]
         out.append(escape(text[pos:e["start"]]))
         out.append(f":{color}-background[{escape(text[e['start']:e['end']])}] :{color}-badge[{e['label'].strip('<>')}]")
         pos = e["end"]
