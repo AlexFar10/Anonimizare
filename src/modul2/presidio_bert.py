@@ -15,6 +15,9 @@ import warnings
 warnings.filterwarnings("ignore")
 logging.disable(logging.WARNING)
 
+SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
+
 import common
 import config
 

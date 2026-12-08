@@ -10,7 +10,8 @@ import shutil
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src")
+sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
 
 import pandas as pd
 import streamlit as st

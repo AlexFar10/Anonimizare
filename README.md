@@ -5,11 +5,11 @@ Pipeline simplu: **OXR** (citirea documentului) → **Presidio cu BERT** (detect
 ## Trei moduri (fiecare rulează separat)
 
 1. **OXR** – imagine/PDF → `document.md` (editabil) + `oxr.json` (tip, poziții, text, cuvinte pe blocuri)
-   `python src/oxr.py input.pdf out_dir`
+   `python src/modul1/oxr.py input.pdf out_dir`
 2. **Presidio cu BERT** – text (`.txt`/`.md`) sau `oxr.json` → `entities.json` + text anonimizat
-   `python src/presidio_bert.py input.txt out_dir`
+   `python src/modul2/presidio_bert.py input.txt out_dir`
 3. **Pipeline complet** – imagine/PDF → OXR → Presidio+BERT
-   `python src/pipeline.py input.pdf out_dir`
+   `python src/modul3/pipeline.py input.pdf out_dir`
 
 GUI (toate cele trei moduri): `streamlit run main.py`
 
@@ -23,17 +23,21 @@ Teste: vezi `docs/ISTORIC_TESTE.md`.
 
 ```
 main.py            GUI Streamlit (singurul script din rădăcină)
-src/               modulele componente (oxr, presidio_bert, pipeline, deskew, common, preview, recognizers, config, document)
+src/modul1/        OXR: oxr.py, deskew.py, words.py, document.py
+src/modul2/        Presidio + BERT: presidio_bert.py, recognizers.py
+src/modul3/        pipeline complet: pipeline.py
+src/comun/         folosite de mai multe module: config.py, common.py, preview.py
 models/            modelele (nu sunt în repo): OXR_mlx/ și models_ner/
 docs/              istoricul testelor
 ```
 
 ## Module (în `src/`)
 
-- `main.py` – doar interfața Streamlit
-- `oxr.py` – modul 1; `deskew.py` – îndreptare; `document.py` – export Markdown; `common.py` – pagini, JSON; `words.py` – aliniere cuvinte→casete
-- `presidio_bert.py` – modul 2; `recognizers.py` – regex românești (CNP strict, telefon cu context, adrese, cod poștal, IBAN, card, CI, email) + BERT NER
-- `pipeline.py` – modul 3; `config.py` – căi, etichete, praguri
+- `main.py` (în rădăcină) – doar interfața Streamlit
+- `modul1/` – OXR: `oxr.py` (citire pagină), `deskew.py` (îndreptare), `words.py` (aliniere cuvinte→casete), `document.py` (export Markdown)
+- `modul2/` – Presidio + BERT: `presidio_bert.py` (detecție și anonimizare), `recognizers.py` (regex românești + BERT NER)
+- `modul3/` – `pipeline.py` (OXR → Presidio cu BERT)
+- `comun/` – `config.py` (căi, etichete, praguri), `common.py` (pagini, JSON), `preview.py` (previzualizare)
 
 ## Modele (nu sunt în repo)
 

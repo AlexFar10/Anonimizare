@@ -11,6 +11,9 @@ import time
 
 os.environ["DFINE_DEVICE"] = "cpu"
 
+SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.extend(d.path for d in os.scandir(SRC) if d.is_dir() and d.name != "__pycache__")
+
 import config
 
 sys.path.insert(0, config.LAYOUT_DIR)

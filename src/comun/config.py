@@ -1,7 +1,7 @@
 """Configurare comună: căi, etichete (editabile), praguri."""
 import os
 
-SRC = os.path.abspath(os.path.dirname(__file__))
+SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(SRC)
 
 MODELS = os.path.join(ROOT, "models")
