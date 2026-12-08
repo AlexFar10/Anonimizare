@@ -5,11 +5,11 @@ Pipeline simplu: **OXR** (citirea documentului) → **Presidio cu BERT** (detect
 ## Trei moduri (fiecare rulează separat)
 
 1. **OXR** – imagine/PDF → `document.md` (editabil) + `oxr.json` (tip, poziții, text, cuvinte pe blocuri)
-   `python oxr.py input.pdf out_dir`
+   `python src/oxr.py input.pdf out_dir`
 2. **Presidio cu BERT** – text (`.txt`/`.md`) sau `oxr.json` → `entities.json` + text anonimizat
-   `python presidio_bert.py input.txt out_dir`
+   `python src/presidio_bert.py input.txt out_dir`
 3. **Pipeline complet** – imagine/PDF → OXR → Presidio+BERT
-   `python pipeline.py input.pdf out_dir`
+   `python src/pipeline.py input.pdf out_dir`
 
 GUI (toate cele trei moduri): `streamlit run main.py`
 
@@ -17,9 +17,18 @@ GUI (toate cele trei moduri): `streamlit run main.py`
 
 OXR îndreaptă pagina înainte de citire, pe o **copie temporară în memorie** (`deskew.py`, adaptat din proiectul de la Procesarea Imaginilor: varianța profilului de proiecție orizontală). Se corectează un unghi pe pagină, apoi înclinarea fiecărui rând (pagini fotografiate/curbate). Casetele se mapează înapoi pe originalul neatins (`box`, plus poligonul `quad` pe bloc) și rămân și în coordonatele paginii îndreptate (`box_deskewed`, `box_ds`). În GUI, previzualizarea arată implicit pagina îndreptată; comutatorul „Arată originalul înclinat" o arată pe cea originală. `oxr.run(..., pre=None)` oprește îndreptarea.
 
-Teste: `experiments/make_testset.py` (pagini fictive înclinate + poziții adevărate) și `experiments/bench.py` (înainte/după).
+Teste: vezi `docs/ISTORIC_TESTE.md`.
 
-## Module
+## Structură
+
+```
+main.py            GUI Streamlit (singurul script din rădăcină)
+src/               modulele componente (oxr, presidio_bert, pipeline, deskew, common, preview, recognizers, config, document)
+models/            modelele (nu sunt în repo): OXR_mlx/ și models_ner/
+docs/              istoricul testelor
+```
+
+## Module (în `src/`)
 
 - `main.py` – doar interfața Streamlit
 - `oxr.py` – modul 1; `deskew.py` – îndreptare; `document.py` – export Markdown; `common.py` – pagini, JSON, aliniere cuvinte→casete
@@ -28,9 +37,9 @@ Teste: `experiments/make_testset.py` (pagini fictive înclinate + poziții adev�
 
 ## Modele (nu sunt în repo)
 
-Pune lângă cod (sau indică prin variabile de mediu):
-- `OXR_mlx/` (`layout/`, `models/OXR-1.0-mlx-bf16`) – `OXR_MLX_DIR`
-- `models_ner/bert-base-romanian-ner/` – `BERT_NER_DIR`
+Pune în `models/` (sau indică prin variabile de mediu):
+- `models/OXR_mlx/` (`layout/`, `models/OXR-1.0-mlx-bf16`) – `OXR_MLX_DIR`
+- `models/models_ner/bert-base-romanian-ner/` – `BERT_NER_DIR`
 
 Instalare: `pip install -r requirements.txt` (OXR cere Apple Silicon / MLX).
 

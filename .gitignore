@@ -1,6 +1,5 @@
 .venv
-OXR_mlx
-models_ner
+models/
 openmed/
 presidio/
 __pycache__/

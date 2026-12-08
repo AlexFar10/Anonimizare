@@ -1,7 +1,8 @@
 """GUI Streamlit. Pornire:  streamlit run main.py
 Trei moduri independente: 1) OXR  2) Presidio cu BERT  3) Pipeline complet (OXR -> Presidio cu BERT).
 Logica e în module separate: oxr.py, presidio_bert.py, pipeline.py."""
-import os, json, shutil, tempfile
+import os, sys, json, shutil, tempfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "src"))   # modulele componente sunt în src/
 import streamlit as st, pandas as pd
 import importlib, preview
 importlib.reload(preview)   # modul mic, fără stare: se reîncarcă la fiecare rulare, ca modificările să se vadă fără restart
