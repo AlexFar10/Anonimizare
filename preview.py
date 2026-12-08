@@ -1,0 +1,44 @@
+"""Previzualizare pentru GUI: desenează casete pe o COPIE în memorie a paginii. Imaginea originală nu se modifică și nu se salvează."""
+import io
+from PIL import Image, ImageDraw, ImageFont
+
+COLORS = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#008080", "#9a6324", "#800000", "#808000", "#000075"]
+FONTS = ["/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/Library/Fonts/Arial Unicode.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
+
+def _font(size):
+    for p in FONTS:
+        try: return ImageFont.truetype(p, size)
+        except OSError: pass
+    return ImageFont.load_default()
+
+def color_for(key, keys):
+    return COLORS[sorted(keys).index(key) % len(COLORS)]
+
+def _draw(image_bytes, items, thickness, label_size):
+    """items: listă de (casetă [x0,y0,x1,y1], culoare, etichetă)."""
+    im = Image.open(io.BytesIO(image_bytes)).convert("RGBA"); ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    f = _font(label_size)
+    for box, col, label in items:
+        d.rectangle(box, fill=col + "40", outline=col, width=thickness)
+        if label:
+            tb = d.textbbox((0, 0), label, font=f); w, h = tb[2] - tb[0] + 6, tb[3] - tb[1] + 6
+            y = box[1] - h if box[1] - h >= 0 else box[1]
+            d.rectangle([box[0], y, box[0] + w, y + h], fill=col); d.text((box[0] + 3, y + 1), label, fill="white", font=f)
+    return Image.alpha_composite(im, ov).convert("RGB")
+
+def oxr_preview(image_bytes, page, show_words=False):
+    """Pagina cu casetele blocurilor (colorate după tip) și, opțional, ale cuvintelor."""
+    types = {b["type"] for b in page["blocks"]}; items = []
+    for b in page["blocks"]:
+        c = color_for(b["type"], types)
+        if show_words: items += [(w["box"], c, "") for w in b["words"]]
+        items.append((b["box"], c, b["type"]))
+    return _draw(image_bytes, items, 3, max(14, page["width"] // 70))
+
+def entities_preview(image_bytes, page, entities):
+    """Pagina cu casete colorate și eticheta (<NUME>, <CNP> …) peste entitățile găsite."""
+    ents = [e for e in entities if e["page"] == page["page"]]; types = {e["type"] for e in ents}; items = []
+    for e in ents:
+        c = color_for(e["type"], types); items += [(b, c, e["label"]) for b in e["boxes"]]
+    return _draw(image_bytes, items, 3, max(14, page["width"] // 70))
